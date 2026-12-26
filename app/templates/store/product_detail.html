@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from "partials/coming_soon.html" import coming_soon_box %}
+{% block title %}{{ product.name }} — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <nav class="mb-4 small text-muted">
+      <a href="{{ url_for('web.index') }}">Home</a> /
+      <a href="{{ url_for('web.shop') }}?category={{ product.category.slug }}">{{ product.category.name }}</a> /
+      <span class="text-dark">{{ product.name }}</span>
+    </nav>
+
+    <div class="row g-5">
+      <div class="col-lg-7">
+        <div class="border bg-white mb-3 position-relative" style="aspect-ratio:4/5;overflow:hidden;">
+          {% if product.primary_image_url %}
+            <img id="mainProductImg" src="{{ product.primary_image_url }}" alt="{{ product.name }}" class="w-100 h-100" style="object-fit:cover;" onerror="OREVO.handleImgError(this)">
+          {% else %}
+            {{ coming_soon_box() }}
+          {% endif %}
+          {% if product.sku.startswith('ORV-FD-') %}
+          <span class="product-badge">SAMPLE CATALOGUE · THE FIRST DROP</span>
+          {% endif %}
+        </div>
+        {% if product.images|length > 1 %}
+        <div class="d-flex gap-3">
+          {% for img in product.images %}
+          <div onclick="document.getElementById('mainProductImg').src='{{ img.image_url }}'" style="cursor:pointer;width:96px;" class="border bg-white p-1 text-center">
+            <img src="{{ img.image_url }}" alt="{{ img.alt_text or product.name }}" style="width:100%;height:105px;object-fit:cover;">
+            <div class="font-mono mt-1" style="font-size:10px;">{{ 'FRONT' if loop.index == 1 else ('BACK' if loop.index == 2 else 'VIEW ' ~ loop.index) }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-5">
+        <div class="eyebrow mb-2">{{ product.category.name }} · SKU: <span class="font-mono">{{ product.sku }}</span></div>
+        <h1 class="h2 fw-bold mb-3">{{ product.name }}</h1>
+        {% if product.sku.startswith('ORV-FD-') %}
+        <div class="alert alert-light border border-dark rounded-0 small py-2 px-3 mb-3">
+          <strong>Sample Catalogue Product:</strong> Specifications, fabric GSM, and stock counts are provisional until manufacturing is confirmed.
+        </div>
+        {% endif %}
+        <div class="fs-4 font-mono fw-semibold mb-4">
+          ₹{{ "{:,.0f}".format(product.effective_price) }}
+          {% if product.discount_price and product.discount_price < product.selling_price %}
+            <span class="price-strike fs-6">₹{{ "{:,.0f}".format(product.selling_price) }}</span>
+          {% endif %}
+          <span class="small text-muted fw-normal ms-2">(Incl. of all taxes)</span>
+        </div>
+
+        <p class="text-muted mb-4">{{ product.description }}</p>
+
+        <div class="mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="eyebrow text-dark">SELECT SIZE</span>
+            <span id="stockStatusText" class="small font-mono text-muted">Choose a size</span>
+          </div>
+          <div class="d-flex flex-wrap gap-2" id="detailSizeGroup">
+            {% for v in product.variants %}
+              <button type="button"
+                class="size-pill px-3 py-2 js-detail-size {% if v.stock_quantity <= 0 %}oos{% endif %}"
+                data-size="{{ v.size }}"
+                data-stock="{{ v.stock_quantity }}"
+                {% if v.stock_quantity <= 0 %}disabled{% endif %}>
+                {{ v.size }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="d-flex gap-3 mb-4">
+          <input type="number" id="detailQty" value="1" min="1" max="10" class="form-control orevo-input text-center font-mono" style="width:90px;">
+          <button type="button" id="addToBagBtn" class="btn btn-orevo flex-grow-1">ADD TO BAG</button>
+          <button type="button" onclick="OREVO.addToWishlist({{ product.id }})" class="btn btn-orevo-outline px-3" title="Wishlist">
+            <i class="bi bi-heart"></i>
+          </button>
+        </div>
+
+        <div class="surface-card p-4 mt-4">
+          <div class="mb-3">
+            <img src="{{ url_for('static', filename='images/orevo-logo-dark.png') }}" alt="OREVO Studio Release" class="orevo-logo-mark orevo-logo-mark--sm" style="opacity:0.82;">
+          </div>
+          <div class="eyebrow text-dark mb-2">FABRIC & CONSTRUCTION</div>
+          <p class="small text-muted mb-3">{{ product.fabric_details or '260 GSM 100% Combed Heavyweight Cotton. Boxy oversized streetwear cut.' }}</p>
+          <div class="eyebrow text-dark mb-2">SHIPPING & RETURNS</div>
+          <p class="small text-muted mb-0">Complimentary shipping across India on orders above ₹1,999. 7-day unworn exchange & return guarantee.</p>
+        </div>
+      </div>
+    </div>
+
+    {% if related %}
+    <div class="mt-5 pt-5 border-top">
+      <div class="eyebrow mb-1">PAIR IT WITH</div>
+      <h3 class="fw-bold mb-4">MORE FROM {{ product.category.name|upper }}</h3>
+      <div class="row g-4">
+        {% for rp in related %}
+        <div class="col-6 col-lg-3">
+          <div class="product-card">
+            <div class="product-media">
+              <a href="{{ url_for('web.product_detail_slug', slug=rp.slug) }}">
+                {% if rp.primary_image_url %}
+                  <img src="{{ rp.primary_image_url }}" alt="{{ rp.name }}" onerror="OREVO.handleImgError(this)">
+                {% else %}
+                  {{ coming_soon_box() }}
+                {% endif %}
+              </a>
+            </div>
+            <div class="product-info">
+              <a href="{{ url_for('web.product_detail_slug', slug=rp.slug) }}" class="product-title">{{ rp.name }}</a>
+              <div class="product-price">₹{{ "{:,.0f}".format(rp.effective_price) }}</div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let chosenSize = '';
+document.querySelectorAll('.js-detail-size').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.js-detail-size').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    chosenSize = btn.dataset.size;
+    const stock = Number(btn.dataset.stock);
+    const label = document.getElementById('stockStatusText');
+    if (stock <= 0) {
+      label.textContent = `Out of Stock (${chosenSize})`;
+      label.className = 'small font-mono text-danger';
+    } else if (stock <= 5) {
+      label.textContent = `Low Stock — Only ${stock} left in ${chosenSize}`;
+      label.className = 'small font-mono text-warning-emphasis';
+    } else {
+      label.textContent = `In Stock (${stock} available in ${chosenSize})`;
+      label.className = 'small font-mono text-success';
+    }
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const firstBtn = document.querySelector('.js-detail-size:not(.oos)');
+  if (firstBtn) firstBtn.click();
+});
+
+document.getElementById('addToBagBtn').addEventListener('click', () => {
+  if (!chosenSize) {
+    OREVO.toast('Please select an available size.', true);
+    return;
+  }
+  const qty = Math.max(1, Number(document.getElementById('detailQty').value || 1));
+  OREVO.addToCart({{ product.id }}, chosenSize, qty, true);
+});
+</script>
+{% endblock %}

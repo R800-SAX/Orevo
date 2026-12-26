@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Wishlist — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="eyebrow mb-1">SAVED PIECES</div>
+    <h1 class="fw-bold mb-4">YOUR WISHLIST</h1>
+    {% if current_user.is_authenticated %}
+      <div id="wishlistGrid" class="row g-4">Loading...</div>
+    {% else %}
+      <div class="surface-card text-center py-5">
+        <p class="text-muted mb-3">Sign in to view and manage your saved OREVO pieces.</p>
+        <a href="{{ url_for('web.login_page') }}" class="btn btn-orevo">SIGN IN</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if current_user.is_authenticated %}
+<script>
+document.addEventListener('DOMContentLoaded', loadWishlist);
+async function loadWishlist() {
+  const res = await OREVO.api('/api/wishlist');
+  const grid = document.getElementById('wishlistGrid');
+  if (!res.items.length) {
+    grid.innerHTML = `<div class="col-12"><div class="surface-card text-center py-5"><p class="text-muted mb-3">Your wishlist is empty.</p><a href="/shop" class="btn btn-orevo">DISCOVER DROPS</a></div></div>`;
+    return;
+  }
+  grid.innerHTML = res.items.map(i => {
+    const p = i.product;
+    return `
+      <div class="col-6 col-lg-3">
+        <div class="product-card" data-product-id="${p.id}">
+          <div class="product-media">
+            <a href="/product/${p.slug}">${OREVO.mediaHTML(p.primary_image, p.name)}</a>
+            <button class="wishlist-btn" type="button" onclick="removeWish(${i.id})" title="Remove"><i class="bi bi-x-lg"></i></button>
+          </div>
+          <div class="product-info">
+            <a href="/product/${p.slug}" class="product-title">${p.name}</a>
+            <div class="product-price">${OREVO.formatINR(p.effective_price)}</div>
+            <div class="size-pills">
+              ${p.variants.map(v => `<button type="button" class="size-pill js-card-size-pill ${v.stock_quantity <= 0 ? 'oos' : ''}" data-size="${v.size}">${v.size}</button>`).join('')}
+            </div>
+            <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-3 js-quick-add" data-product-id="${p.id}">MOVE TO BAG</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+async function removeWish(id) {
+  await OREVO.api('/api/wishlist/remove/' + id, { method: 'DELETE' });
+  OREVO.toast('Removed from wishlist.');
+  loadWishlist();
+}
+</script>
+{% endif %}
+{% endblock %}

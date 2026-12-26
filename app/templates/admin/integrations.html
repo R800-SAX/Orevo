@@ -1,0 +1,134 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Integrations & Database Status — OREVO Admin{% endblock %}
+{% block page_heading %}SYSTEM INTEGRATIONS & DATABASE STATUS{% endblock %}
+
+{% block content %}
+<div class="alert alert-dark rounded-0 small mb-4">
+  <strong>Demonstration &amp; Development Mode:</strong> Razorpay is strictly locked to <strong>Test Mode</strong> (<code>rzp_test_*</code>). Live Mode keys are blocked to ensure no real customer payments are processed.
+</div>
+
+<div class="row g-4" id="integrationsGrid">
+  <div class="col-12 text-center py-5 text-muted">Loading live integration diagnostics...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadIntegrations);
+
+async function loadIntegrations() {
+  const res = await OREVO.api('/api/admin/integrations/status');
+  const { mysql, razorpay, google_sheets, email, whatsapp, google_oauth } = res.integrations;
+
+  document.getElementById('integrationsGrid').innerHTML = `
+    <div class="col-lg-4">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="eyebrow">PRIMARY DATABASE</div>
+          <span class="badge rounded-0 ${mysql.connected ? 'bg-success' : 'bg-danger'}">${mysql.status_label}</span>
+        </div>
+        <h4 class="fw-bold mb-3">MYSQL + SQLALCHEMY</h4>
+        <div class="small d-grid gap-2 mb-3">
+          <div><strong>Driver:</strong> <span class="font-mono">${mysql.driver}</span></div>
+          <div><strong>Host:</strong> <span class="font-mono">${mysql.host}:${mysql.port}</span></div>
+          <div><strong>Database:</strong> <span class="font-mono">${mysql.database || 'Not set'}</span></div>
+          <div><strong>MySQL Version:</strong> <span class="font-mono">${mysql.version || 'N/A'}</span></div>
+          <div><strong>Tables Created:</strong> <span class="font-mono">${mysql.table_count}</span></div>
+          <div><strong>Ping Latency:</strong> <span class="font-mono">${mysql.latency_ms !== null ? mysql.latency_ms + ' ms' : 'N/A'}</span></div>
+        </div>
+        <div class="p-2 bg-light border small text-muted">${mysql.message}</div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="eyebrow">PAYMENT GATEWAY</div>
+          <span class="badge rounded-0 ${razorpay.configured ? 'bg-dark' : 'bg-warning text-dark'}">${razorpay.status_label}</span>
+        </div>
+        <h4 class="fw-bold mb-3">RAZORPAY CHECKOUT</h4>
+        <div class="small d-grid gap-2 mb-3">
+          <div><strong>API Mode:</strong> <span class="font-mono text-uppercase">${razorpay.mode}</span></div>
+          <div><strong>Key ID:</strong> <span class="font-mono">${razorpay.key_id_masked || 'Not configured'}</span></div>
+          <div><strong>Webhook Secret:</strong> <span class="font-mono">${razorpay.webhook_configured ? 'Configured' : 'Pending'}</span></div>
+          <div><strong>Razorpay.me Link:</strong> ${razorpay.payment_link_configured ? `<a href="${razorpay.payment_link}" target="_blank" rel="noopener noreferrer" class="font-mono text-decoration-underline">${razorpay.payment_link}</a>` : '<span class="font-mono text-muted">Not configured</span>'}</div>
+          <div><strong>Live Mode Guard:</strong> <span class="badge bg-dark rounded-0">BLOCKED (DEMO ONLY)</span></div>
+        </div>
+        <div class="p-2 bg-light border small text-muted mb-3">${razorpay.message}</div>
+        ${!razorpay.configured ? `
+          <div class="small border-top pt-3">
+            <strong>Setup Steps (.env):</strong>
+            <ol class="ps-3 mb-0 mt-1 text-muted">
+              <li>Create Test Keys in Razorpay Dashboard (Test Mode).</li>
+              <li>Set <code>RAZORPAY_KEY_ID=rzp_test_...</code></li>
+              <li>Set <code>RAZORPAY_KEY_SECRET=...</code></li>
+              <li>Restart Flask server to activate Test Checkout.</li>
+            </ol>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="eyebrow">CLOUD RECORDS MIRROR</div>
+          <span class="badge rounded-0 ${google_sheets.configured ? 'bg-success' : 'bg-warning text-dark'}">${google_sheets.configured ? 'Configured' : 'Pending Configuration'}</span>
+        </div>
+        <h4 class="fw-bold mb-3">GOOGLE SHEETS API</h4>
+        <div class="small d-grid gap-2 mb-3">
+          <div><strong>Spreadsheet:</strong> ${google_sheets.spreadsheet_name}</div>
+          <div><strong>Credentials File:</strong> <span class="font-mono">${google_sheets.credentials_exists ? 'Found' : 'Missing'}</span></div>
+          <div><strong>Pending Sync Queue:</strong> <span class="font-mono">${google_sheets.pending_count}</span></div>
+          <div><strong>Failed Sync Queue:</strong> <span class="font-mono">${google_sheets.failed_count}</span></div>
+        </div>
+        <a href="/admin/google-sheets" class="btn btn-orevo-outline btn-sm w-100">MANAGE GOOGLE SHEETS</a>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="eyebrow">CUSTOMER CONFIRMATIONS</div>
+          <span class="badge rounded-0 ${email.configured ? 'bg-success' : 'bg-warning text-dark'}">${email.status_label}</span>
+        </div>
+        <h4 class="fw-bold mb-3">AUTOMATED EMAIL (SMTP)</h4>
+        <div class="small d-grid gap-2 mb-3">
+          <div><strong>SMTP Host:</strong> <span class="font-mono">${email.host ? email.host + ':' + email.port : 'Not configured'}</span></div>
+          <div><strong>Sender Email:</strong> <span class="font-mono">${email.from_email || 'Not configured'}</span></div>
+          <div><strong>Security:</strong> <span class="font-mono">${email.use_ssl ? 'SSL' : (email.use_tls ? 'STARTTLS' : 'Plain')}</span></div>
+        </div>
+        <div class="p-2 bg-light border small text-muted">${email.message}</div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="eyebrow">INSTANT MESSAGING</div>
+          <span class="badge rounded-0 ${whatsapp.configured ? 'bg-success' : 'bg-warning text-dark'}">${whatsapp.status_label}</span>
+        </div>
+        <h4 class="fw-bold mb-3">WHATSAPP BUSINESS CLOUD API</h4>
+        <div class="small d-grid gap-2 mb-3">
+          <div><strong>API Version:</strong> <span class="font-mono">${whatsapp.api_version}</span></div>
+          <div><strong>Phone Number ID:</strong> <span class="font-mono">${whatsapp.phone_number_id_masked || 'Not configured'}</span></div>
+          <div><strong>Template Mode:</strong> <span class="font-mono">${whatsapp.use_templates ? whatsapp.confirmation_template : 'Session Text Mode'}</span></div>
+        </div>
+        <div class="p-2 bg-light border small text-muted">${whatsapp.message}</div>
+      </div>
+    </div>
+
+    <div class="col-lg-12">
+      <div class="surface-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="eyebrow">OPTIONAL SOCIAL LOGIN</div>
+          <span class="badge rounded-0 ${google_oauth.configured ? 'bg-success' : 'bg-warning text-dark'}">${google_oauth.status_label}</span>
+        </div>
+        <h5 class="fw-bold mb-2">GOOGLE SIGN-IN (OAUTH 2.0)</h5>
+        <div class="small text-muted">${google_oauth.message}</div>
+      </div>
+    </div>
+  `;
+}
+</script>
+{% endblock %}

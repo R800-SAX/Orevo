@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}Checkout — OREVO{% endblock %}
+
+{% block head_extra %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="eyebrow mb-1">EXPRESS CHECKOUT</div>
+    <h1 class="fw-bold mb-4">SHIPPING & PAYMENT</h1>
+
+    <div class="row g-5">
+      <div class="col-lg-7">
+        <form id="checkoutForm" class="surface-card">
+          <div class="eyebrow text-dark mb-3">DELIVERY INFORMATION</div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Full Name *</label>
+              <input type="text" name="full_name" required class="form-control orevo-input" value="{{ current_user.full_name if current_user.is_authenticated else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email *</label>
+              <input type="email" name="email" required class="form-control orevo-input" value="{{ current_user.email if current_user.is_authenticated else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Phone *</label>
+              <input type="tel" name="phone" required placeholder="+91 98XXXXXXXX" class="form-control orevo-input" value="{{ current_user.phone if current_user.is_authenticated and current_user.phone else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">PIN Code *</label>
+              <input type="text" name="pin_code" required maxlength="6" pattern="[1-9][0-9]{5}" placeholder="e.g. 400001" class="form-control orevo-input font-mono">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Street Address *</label>
+              <input type="text" name="address" required placeholder="House/Flat No, Building, Street, Area" class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">City *</label>
+              <input type="text" name="city" required class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">State *</label>
+              <input type="text" name="state" required class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Custom Design Ref (Optional)</label>
+              <input type="text" name="custom_order_ref" placeholder="e.g. ORV-CUST-..." class="form-control orevo-input font-mono text-uppercase">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Customization Note (Optional)</label>
+              <input type="text" name="customization_details" placeholder="Print placement / sleeve text" class="form-control orevo-input">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Order Notes (Optional)</label>
+              <input type="text" name="notes" placeholder="Delivery instructions" class="form-control orevo-input">
+            </div>
+            <div class="col-12">
+              <div class="border p-3 bg-white">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="waConsentChk" name="whatsapp_consent">
+                  <label class="form-check-label small fw-semibold" for="waConsentChk">
+                    Send me order confirmation &amp; delivery updates via WhatsApp
+                  </label>
+                </div>
+                <div id="waNumberWrap" class="mt-2 d-none">
+                  <input type="tel" name="whatsapp_number" placeholder="WhatsApp number (leave blank to use Phone above)" class="form-control orevo-input form-control-sm">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="my-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="eyebrow text-dark mb-0">PAYMENT METHOD</div>
+            <span id="rzpModeBadge" class="badge bg-secondary rounded-0 font-mono" style="font-size:10px;">CHECKING GATEWAY...</span>
+          </div>
+          <div class="d-grid gap-2">
+            <label class="border p-3 d-flex align-items-start gap-3 bg-white cursor-pointer">
+              <input type="radio" name="payment_method" value="RAZORPAY" checked class="mt-1">
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <div class="fw-semibold">Online Payment via Razorpay</div>
+                  <span id="rzpOptionTag" class="badge bg-dark rounded-0" style="font-size:10px;">TEST MODE</span>
+                </div>
+                <div class="small text-muted">UPI, Cards, NetBanking &amp; Wallets (Test Mode Only · No Real Charges)</div>
+                <div id="rzpPendingBanner" class="alert alert-warning rounded-0 small py-2 px-3 mt-2 mb-0 d-none">
+                  <strong>Integration Status: Pending Configuration</strong> — Razorpay Test Mode API credentials (<code>rzp_test_*</code>) are not configured yet. Please select Cash on Delivery (COD) or configure Test Mode keys in <code>.env</code>.
+                </div>
+                <div id="rzpLinkBanner" class="border-start border-dark border-2 bg-light small py-2 px-3 mt-2 mb-0 d-none">
+                  <strong>Razorpay Checkout Connected</strong> — After placing your order, click <strong>Pay via Razorpay</strong> (<span id="rzpLinkDisplay" class="font-mono"></span>) on the next screen and submit your Transaction / UTR Reference for verification.
+                </div>
+              </div>
+            </label>
+            <label class="border p-3 d-flex align-items-start gap-3 bg-white cursor-pointer">
+              <input type="radio" name="payment_method" value="COD" class="mt-1">
+              <div>
+                <div class="fw-semibold">Cash on Delivery (COD)</div>
+                <div class="small text-muted">Pay via cash or UPI upon doorstep delivery</div>
+              </div>
+            </label>
+          </div>
+
+          <button type="submit" id="placeOrderBtn" class="btn btn-orevo w-100 mt-4 py-3">PLACE ORDER</button>
+        </form>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="surface-card">
+          <div class="eyebrow text-dark mb-3">ORDER SUMMARY</div>
+          <div id="checkoutItems" class="mb-3"></div>
+          <div class="input-group mb-3">
+            <input type="text" id="checkoutCoupon" placeholder="Coupon code (e.g. OREVO10)" class="form-control orevo-input text-uppercase font-mono">
+            <button type="button" onclick="applyCheckoutCoupon()" class="btn btn-orevo-outline">APPLY</button>
+          </div>
+          <div id="checkoutTotals"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('waConsentChk').addEventListener('change', (e) => {
+  document.getElementById('waNumberWrap').classList.toggle('d-none', !e.target.checked);
+});
+document.addEventListener('DOMContentLoaded', async () => {
+  await Promise.all([loadCheckoutSummary(), loadRazorpayGatewayStatus()]);
+  {% if current_user.is_authenticated %}
+  try {
+    const prof = await OREVO.api('/api/auth/profile');
+    if (prof.user && prof.user.addresses && prof.user.addresses.length) {
+      const a = prof.user.addresses[0];
+      const f = document.getElementById('checkoutForm');
+      if (!f.address.value) f.address.value = a.address_line;
+      if (!f.city.value) f.city.value = a.city;
+      if (!f.state.value) f.state.value = a.state;
+      if (!f.pin_code.value) f.pin_code.value = a.pin_code;
+      if (!f.phone.value) f.phone.value = a.phone;
+    }
+  } catch(e) {}
+  {% endif %}
+});
+
+async function loadRazorpayGatewayStatus() {
+  try {
+    const res = await OREVO.api('/api/payments/status');
+    const r = res.razorpay;
+    window.OREVO_RZP_STATUS = r;
+    const badge = document.getElementById('rzpModeBadge');
+    const tag = document.getElementById('rzpOptionTag');
+    const banner = document.getElementById('rzpPendingBanner');
+    const linkBanner = document.getElementById('rzpLinkBanner');
+    const linkDisplay = document.getElementById('rzpLinkDisplay');
+    if (r.configured) {
+      badge.textContent = 'RAZORPAY TEST MODE ACTIVE';
+      badge.className = 'badge bg-dark rounded-0 font-mono';
+      tag.textContent = 'TEST MODE ONLY';
+      tag.className = 'badge bg-dark rounded-0';
+      banner.classList.add('d-none');
+      linkBanner.classList.add('d-none');
+    } else if (r.payment_link_configured && r.payment_link) {
+      badge.textContent = 'RAZORPAY LINK ACTIVE';
+      badge.className = 'badge bg-dark rounded-0 font-mono';
+      tag.textContent = 'RAZORPAY.ME';
+      tag.className = 'badge bg-dark rounded-0';
+      banner.classList.add('d-none');
+      linkDisplay.textContent = r.payment_link.replace('https://', '');
+      linkBanner.classList.remove('d-none');
+    } else {
+      badge.textContent = r.status_label.toUpperCase();
+      badge.className = 'badge bg-warning text-dark rounded-0 font-mono';
+      tag.textContent = 'PENDING CONFIGURATION';
+      tag.className = 'badge bg-warning text-dark rounded-0';
+      linkBanner.classList.add('d-none');
+      banner.classList.remove('d-none');
+    }
+  } catch (e) {}
+}
+
+async function loadCheckoutSummary() {
+  const data = await OREVO.api('/api/cart');
+  const cart = data.cart;
+  if (!cart.items.length) {
+    document.getElementById('checkoutItems').innerHTML = '<p class="text-muted">Your bag is empty. <a href="/shop" class="text-decoration-underline">Shop now</a></p>';
+    document.getElementById('placeOrderBtn').disabled = true;
+    return;
+  }
+  if (cart.coupon_code) document.getElementById('checkoutCoupon').value = cart.coupon_code;
+  document.getElementById('checkoutItems').innerHTML = cart.items.map(i => `
+    <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+      <div>
+        <div class="fw-semibold">${i.product_name}</div>
+        <div class="text-muted font-mono">Size ${i.size} × ${i.quantity}</div>
+      </div>
+      <div class="font-mono fw-semibold">${OREVO.formatINR(i.line_total)}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('checkoutTotals').innerHTML = `
+    <div class="d-flex justify-content-between small mb-2"><span>Subtotal</span><span class="font-mono">${OREVO.formatINR(cart.subtotal)}</span></div>
+    ${cart.discount_amount > 0 ? `<div class="d-flex justify-content-between small text-success mb-2"><span>Discount (${cart.coupon_code})</span><span class="font-mono">-${OREVO.formatINR(cart.discount_amount)}</span></div>` : ''}
+    <div class="d-flex justify-content-between small mb-2"><span>Shipping</span><span class="font-mono">${cart.shipping_charges === 0 ? 'FREE' : OREVO.formatINR(cart.shipping_charges)}</span></div>
+    <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-3 mt-2"><span>Total</span><span class="font-mono">${OREVO.formatINR(cart.total_amount)}</span></div>
+  `;
+}
+
+async function applyCheckoutCoupon() {
+  const code = document.getElementById('checkoutCoupon').value.trim();
+  try {
+    const res = await OREVO.api('/api/coupons/apply', { method: 'POST', body: JSON.stringify({ code }) });
+    OREVO.toast(res.message);
+    await loadCheckoutSummary();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+}
+
+document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = document.getElementById('placeOrderBtn');
+  btn.disabled = true;
+  btn.textContent = 'PROCESSING...';
+
+  const payload = {
+    full_name: f.full_name.value,
+    email: f.email.value,
+    phone: f.phone.value,
+    whatsapp_consent: f.whatsapp_consent.checked,
+    whatsapp_number: f.whatsapp_number ? f.whatsapp_number.value : '',
+    custom_order_ref: f.custom_order_ref ? f.custom_order_ref.value : '',
+    customization_details: f.customization_details ? f.customization_details.value : '',
+    address: f.address.value,
+    city: f.city.value,
+    state: f.state.value,
+    pin_code: f.pin_code.value,
+    notes: f.notes.value,
+    payment_method: f.payment_method.value,
+    coupon_code: document.getElementById('checkoutCoupon').value.trim()
+  };
+
+  try {
+    const orderRes = await OREVO.api('/api/orders/create', { method: 'POST', body: JSON.stringify(payload) });
+    const order = orderRes.order;
+
+    if (order.payment_method === 'COD') {
+      window.location.href = `/order-confirmation/${order.order_number}`;
+      return;
+    }
+
+    const rzpState = window.OREVO_RZP_STATUS || {};
+    if (!rzpState.configured && rzpState.payment_link_configured && rzpState.payment_link) {
+      window.location.href = `/order-confirmation/${order.order_number}?pay=razorpay`;
+      return;
+    }
+
+    // Razorpay Server Order Creation
+    const payRes = await OREVO.api('/api/payments/create-order', {
+      method: 'POST',
+      body: JSON.stringify({ order_id: order.id })
+    });
+    const rzpData = payRes.payment_order;
+
+    const rzp = new Razorpay({
+      key: rzpData.key_id,
+      amount: rzpData.amount,
+      currency: rzpData.currency,
+      name: 'OREVO STREETWEAR',
+      description: `Order ${order.order_number}`,
+      order_id: rzpData.razorpay_order_id,
+      prefill: { name: order.full_name, email: order.email, contact: order.phone },
+      theme: { color: '#111111' },
+      handler: async function (response) {
+        try {
+          await OREVO.api('/api/payments/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+              order_id: order.id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            })
+          });
+          window.location.href = `/order-confirmation/${order.order_number}`;
+        } catch (vErr) {
+          OREVO.toast(vErr.message, true);
+          btn.disabled = false;
+          btn.textContent = 'PLACE ORDER';
+        }
+      },
+      modal: {
+        ondismiss: function () {
+          OREVO.toast('Payment window closed. Order saved as pending.', true);
+          window.location.href = `/order-confirmation/${order.order_number}`;
+        }
+      }
+    });
+    rzp.open();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+    btn.disabled = false;
+    btn.textContent = 'PLACE ORDER';
+  }
+});
+</script>
+{% endblock %}

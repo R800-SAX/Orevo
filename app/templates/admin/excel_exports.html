@@ -1,0 +1,51 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Excel Export Center — OREVO Admin{% endblock %}
+{% block page_heading %}EXCEL EXPORT CENTER{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4">
+  <div class="eyebrow mb-2">DATE RANGE FILTER (OPTIONAL)</div>
+  <div class="row g-3" style="max-width:520px;">
+    <div class="col-6"><label class="form-label small">Start Date</label><input type="date" id="exStart" class="form-control orevo-input"></div>
+    <div class="col-6"><label class="form-label small">End Date</label><input type="date" id="exEnd" class="form-control orevo-input"></div>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for key, title, desc in [
+    ('orders', 'Orders.xlsx', 'Itemized order records with customer, SKU, size, discount, shipping, and status.'),
+    ('customers', 'Customers.xlsx', 'Registered customer directory with order counts and total spending.'),
+    ('products', 'Products.xlsx', 'Complete product catalog with cost price, selling price, and total stock.'),
+    ('inventory', 'Inventory.xlsx', 'Size-wise variant inventory, thresholds, and units sold.'),
+    ('payments', 'Payments.xlsx', 'Razorpay and COD transaction ledger with payment statuses.'),
+    ('expenses', 'Expenses.xlsx', 'Categorized business operating expenses with vendor and notes.'),
+    ('complete', 'Complete_Business_Report.xlsx', 'All-in-one multi-sheet executive workbook including Sales & Profit Summary.')
+  ] %}
+  <div class="col-md-6 col-lg-4">
+    <div class="surface-card h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="eyebrow mb-1">OPENPYXL WORKBOOK</div>
+        <h5 class="fw-bold font-mono mb-2">{{ title }}</h5>
+        <p class="small text-muted">{{ desc }}</p>
+      </div>
+      <button onclick="downloadWorkbook('{{ key }}')" class="btn {% if key=='complete' %}btn-orevo{% else %}btn-orevo-outline{% endif %} w-100">
+        <i class="bi bi-download me-1"></i> DOWNLOAD
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadWorkbook(key) {
+  const s = document.getElementById('exStart').value;
+  const e = document.getElementById('exEnd').value;
+  const qs = new URLSearchParams();
+  if (s) qs.set('start_date', s);
+  if (e) qs.set('end_date', e);
+  window.location.href = `/api/admin/exports/${key}?` + qs.toString();
+}
+</script>
+{% endblock %}

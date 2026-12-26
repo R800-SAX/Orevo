@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Customize Your Tee — OREVO Design Studio{% endblock %}
+
+{% block head_extra %}
+<style>
+  .swatch-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 2px solid #CFC9BC;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .swatch-btn.ring-active {
+    border-color: #111111;
+    box-shadow: 0 0 0 3px #F7F4EE, 0 0 0 5px #111111;
+    transform: scale(1.06);
+  }
+  .drop-zone-box {
+    border: 1px dashed #9D988E;
+    background: #FCFBF8;
+    padding: 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .drop-zone-box:hover {
+    border-color: #111111;
+    background: #F4F0E7;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 1. Landing Header + Two Options -->
+<section class="statement-band py-5">
+  <div class="container py-2">
+    <div class="eyebrow text-secondary mb-2">OREVO INTERACTIVE DESIGN STUDIO</div>
+    <h1 class="display-4 fw-bold mb-2">CREATE YOUR OWN STYLE.</h1>
+    <p class="eyebrow text-light mb-4">Your imagination. Your design. Your OREVO.</p>
+    <div class="row g-3 justify-content-center" style="max-width:780px;margin:0 auto;">
+      <div class="col-md-6">
+        <button type="button" id="optCardDesign" onclick="OREVO_STUDIO.setMode('design_studio')" class="w-100 text-start p-4 border border-dark bg-dark text-white">
+          <div class="eyebrow text-secondary mb-1">OPTION A</div>
+          <div class="fw-bold fs-5 mb-1">DESIGN IT YOURSELF</div>
+          <div class="small opacity-75">Create custom front &amp; back artwork with our interactive drag-and-drop studio editor.</div>
+        </button>
+      </div>
+      <div class="col-md-6">
+        <button type="button" id="optCardUpload" onclick="OREVO_STUDIO.setMode('upload_design')" class="w-100 text-start p-4 border border-secondary bg-white text-dark">
+          <div class="eyebrow mb-1">OPTION B</div>
+          <div class="fw-bold fs-5 mb-1">UPLOAD YOUR DESIGN</div>
+          <div class="small text-muted">Upload your own PNG, JPG, JPEG, or SVG front/back artwork and reference files.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <!-- 2. T-Shirt Selection Bar -->
+    <div class="surface-card p-4 mb-4">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-3">
+          <div class="eyebrow mb-2">T-SHIRT TYPE</div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-orevo btn-sm js-studio-type" data-val="Oversized">Oversized</button>
+            <button type="button" class="btn btn-orevo-outline btn-sm js-studio-type" data-val="Regular">Regular</button>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="eyebrow mb-2">COLOUR: <span id="selectedColorName" class="text-dark">Black</span></div>
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="swatch-btn ring-active js-studio-color" data-val="Black" title="Black" style="background:#19191B;"></button>
+            <button type="button" class="swatch-btn js-studio-color" data-val="White" title="White" style="background:#FAF8F4;"></button>
+            <button type="button" class="swatch-btn js-studio-color" data-val="Beige" title="Beige" style="background:#DDD2BE;"></button>
+            <button type="button" class="swatch-btn js-studio-color" data-val="Grey" title="Grey" style="background:#7A7C80;"></button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="eyebrow mb-2">SIZE</div>
+          <div class="d-flex flex-wrap gap-1">
+            {% for sz in ['S', 'M', 'L', 'XL', 'XXL'] %}
+              <button type="button" class="size-pill px-3 py-1 js-studio-size {% if sz == 'M' %}active{% endif %}" data-val="{{ sz }}">{{ sz }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-md-2">
+          <div class="eyebrow mb-1">MIN QTY: 2 PCS</div>
+          <div class="small text-muted font-mono">S – XXL Supported</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- 3. LEFT TOOLBAR (Design Mode) OR Upload Panel (Upload Mode) -->
+      <div class="col-lg-4">
+        <!-- Left Toolbar: Design It Yourself -->
+        <div id="designToolbarPanel" class="surface-card p-4 mb-4">
+          <div class="eyebrow text-dark mb-3">DESIGN STUDIO TOOLBAR</div>
+
+          <div class="d-grid gap-2 mb-3">
+            <button type="button" id="btnAddText" class="btn btn-orevo btn-sm"><i class="bi bi-fonts me-1"></i> Add Text</button>
+            <button type="button" id="btnUploadCanvasImg" class="btn btn-orevo-outline btn-sm"><i class="bi bi-image me-1"></i> Upload Image</button>
+            <input type="file" id="canvasImgInput" accept=".png,.jpg,.jpeg,.svg,.webp" class="d-none">
+          </div>
+
+          <div class="mb-3">
+            <div class="eyebrow mb-2">ADD ARTWORK STAMPS</div>
+            <div class="row g-2">
+              <div class="col-6"><button type="button" class="btn btn-outline-dark btn-sm rounded-0 w-100 js-stamp-btn" data-stamp="star">★ Star Graphic</button></div>
+              <div class="col-6"><button type="button" class="btn btn-outline-dark btn-sm rounded-0 w-100 js-stamp-btn" data-stamp="monolith">■ Monolith</button></div>
+              <div class="col-6"><button type="button" class="btn btn-outline-dark btn-sm rounded-0 w-100 js-stamp-btn" data-stamp="crosshair">⊕ Crosshair</button></div>
+              <div class="col-6"><button type="button" class="btn btn-outline-dark btn-sm rounded-0 w-100 js-stamp-btn" data-stamp="globe">◎ Grid Globe</button></div>
+            </div>
+          </div>
+
+          <hr class="my-3">
+          <div class="row g-2 mb-3">
+            <div class="col-8">
+              <label class="form-label small fw-semibold mb-1">Font Family</label>
+              <select id="toolFontFamily" class="form-select form-select-sm orevo-select">
+                <option value="Space Grotesk">Space Grotesk</option>
+                <option value="Inter">Inter</option>
+                <option value="JetBrains Mono">JetBrains Mono</option>
+                <option value="Impact">Impact</option>
+                <option value="Georgia">Georgia</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold mb-1">Text Colour</label>
+              <input type="color" id="toolTextColor" value="#F7F4EE" class="form-control form-control-color w-100 rounded-0">
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Font Size</label>
+            <input type="range" id="toolFontSize" min="12" max="64" value="28" class="form-range">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Resize Element (%)</label>
+            <input type="range" id="toolScale" min="20" max="200" value="100" class="form-range">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Rotate Element (°)</label>
+            <input type="range" id="toolRotate" min="-180" max="180" value="0" class="form-range">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Print Zone Background</label>
+            <select id="toolZoneBg" class="form-select form-select-sm orevo-select">
+              <option value="transparent">Transparent (Default)</option>
+              <option value="#111111">Black Box</option>
+              <option value="#F7F4EE">Cream Patch</option>
+              <option value="#DDD2BE">Beige Patch</option>
+            </select>
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6"><button type="button" id="btnUndo" class="btn btn-outline-dark btn-sm rounded-0 w-100"><i class="bi bi-arrow-counterclockwise"></i> Undo</button></div>
+            <div class="col-6"><button type="button" id="btnRedo" class="btn btn-outline-dark btn-sm rounded-0 w-100"><i class="bi bi-arrow-clockwise"></i> Redo</button></div>
+            <div class="col-6"><button type="button" id="btnDeleteEl" class="btn btn-outline-danger btn-sm rounded-0 w-100"><i class="bi bi-trash"></i> Delete</button></div>
+            <div class="col-6"><button type="button" id="btnResetDesign" class="btn btn-outline-secondary btn-sm rounded-0 w-100">Reset Side</button></div>
+          </div>
+        </div>
+
+        <!-- Upload Your Design Panel (Option B) -->
+        <div id="uploadStudioPanel" class="surface-card p-4 mb-4 d-none">
+          <div class="eyebrow text-dark mb-3">UPLOAD YOUR ARTWORK (PNG, JPG, JPEG, SVG)</div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Front Design</label>
+            <div id="dropZone_front" class="drop-zone-box" onclick="document.getElementById('fileInput_front').click()">
+              <i class="bi bi-cloud-upload fs-4 d-block mb-1"></i>
+              <span class="small">Drag &amp; drop or <strong>Browse Files</strong></span>
+            </div>
+            <input type="file" id="fileInput_front" accept=".png,.jpg,.jpeg,.svg" class="d-none">
+            <div id="previewBox_front" class="d-none mt-2 p-2 border bg-white d-flex align-items-center justify-content-between gap-2">
+              <img id="previewThumb_front" src="" style="width:42px;height:42px;object-fit:contain;">
+              <span id="previewName_front" class="small text-truncate flex-grow-1 font-mono"></span>
+              <button type="button" onclick="document.getElementById('fileInput_front').click()" class="btn btn-outline-dark btn-sm rounded-0">Replace</button>
+              <button type="button" onclick="OREVO_STUDIO.clearSideUpload('front')" class="btn btn-outline-danger btn-sm rounded-0">Remove</button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Back Design</label>
+            <div id="dropZone_back" class="drop-zone-box" onclick="document.getElementById('fileInput_back').click()">
+              <i class="bi bi-cloud-upload fs-4 d-block mb-1"></i>
+              <span class="small">Drag &amp; drop or <strong>Browse Files</strong></span>
+            </div>
+            <input type="file" id="fileInput_back" accept=".png,.jpg,.jpeg,.svg" class="d-none">
+            <div id="previewBox_back" class="d-none mt-2 p-2 border bg-white d-flex align-items-center justify-content-between gap-2">
+              <img id="previewThumb_back" src="" style="width:42px;height:42px;object-fit:contain;">
+              <span id="previewName_back" class="small text-truncate flex-grow-1 font-mono"></span>
+              <button type="button" onclick="document.getElementById('fileInput_back').click()" class="btn btn-outline-dark btn-sm rounded-0">Replace</button>
+              <button type="button" onclick="OREVO_STUDIO.clearSideUpload('back')" class="btn btn-outline-danger btn-sm rounded-0">Remove</button>
+            </div>
+          </div>
+
+          <div class="border-top pt-3 mt-3">
+            <div class="eyebrow mb-2">RESIZE &amp; REPOSITION ACTIVE SIDE</div>
+            <label class="form-label small mb-0">Artwork Size (%)</label>
+            <input type="range" id="uploadScale" min="30" max="140" value="80" class="form-range">
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small mb-0">Horizontal</label><input type="range" id="uploadPosX" min="-45" max="45" value="0" class="form-range"></div>
+              <div class="col-6"><label class="form-label small mb-0">Vertical</label><input type="range" id="uploadPosY" min="-55" max="55" value="0" class="form-range"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 & 6. CENTER LIVE FRONT / BACK INTERACTIVE PREVIEW -->
+      <div class="col-lg-4">
+        <div class="surface-card p-3">
+          <div class="d-flex gap-2 mb-3">
+            <button type="button" id="tabSideFront" onclick="OREVO_STUDIO.switchSide('front')" class="btn btn-orevo flex-fill">FRONT VIEW</button>
+            <button type="button" id="tabSideBack" onclick="OREVO_STUDIO.switchSide('back')" class="btn btn-orevo-outline flex-fill">BACK VIEW</button>
+          </div>
+
+          <div class="position-relative border d-flex align-items-center justify-content-center" style="background:#EFECE4;aspect-ratio:400/480;overflow:hidden;">
+            <svg viewBox="0 0 400 480" class="w-100 h-100">
+              <path id="studioTeeBody" d="M110,92 L162,74 C180,96 220,96 238,74 L290,92 L366,174 L322,222 L286,182 L286,426 L114,426 L114,182 L78,222 L34,174 Z" fill="#19191B" stroke="#45433E" stroke-width="2" />
+              <path id="studioTeeCollar" d="M162,74 C180,104 220,104 238,74" fill="none" stroke="#45433E" stroke-width="5" />
+              <path id="studioTeeSeam" d="M114,412 L286,412" fill="none" stroke="#101012" stroke-width="1.5" />
+            </svg>
+
+            <!-- Interactive Fabric.js Printable Canvas Area (Option A) -->
+            <div id="fabricCanvasWrap" class="position-absolute" style="top:27%;left:50%;transform:translateX(-50%);width:220px;height:260px;border:1px dashed rgba(155,150,140,0.65);">
+              <canvas id="designCanvas" width="220" height="260"></canvas>
+            </div>
+
+            <!-- Upload Overlay Preview (Option B) -->
+            <div id="uploadOverlayWrap" class="position-absolute d-none d-flex align-items-center justify-content-center text-center" style="top:28%;left:27.5%;width:45%;height:50%;border:1px dashed rgba(155,150,140,0.65);overflow:hidden;pointer-events:none;">
+              <img id="uploadOverlayImg" src="" class="d-none" style="max-width:100%;max-height:100%;object-fit:contain;">
+              <span id="uploadOverlayEmpty" class="font-mono small text-secondary" style="font-size:10px;">UPLOAD ARTWORK<br>TO PREVIEW</span>
+            </div>
+
+            <div id="studioLiveReadout" class="position-absolute bottom-0 start-0 end-0 p-2 text-center font-mono" style="background:rgba(247,244,238,0.9);font-size:10px;">
+              OVERSIZED · BLACK · SIZE M · FRONT VIEW
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. SUBMISSION FORM -->
+      <div class="col-lg-4">
+        <form id="customStudioForm" class="surface-card p-4" enctype="multipart/form-data">
+          <div class="eyebrow text-dark mb-3">CUSTOM ORDER DETAILS</div>
+          <div id="customOrderAlert" class="alert rounded-0 d-none mb-3"></div>
+
+          <input type="hidden" name="tshirt_type" id="inputTeeType" value="Oversized">
+          <input type="hidden" name="tshirt_color" id="inputTeeColor" value="Black">
+          <input type="hidden" name="size" id="inputTeeSize" value="M">
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Full Name *</label>
+            <input type="text" name="customer_name" required class="form-control orevo-input" value="{{ current_user.full_name if current_user.is_authenticated else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Email Address *</label>
+            <input type="email" name="customer_email" required class="form-control orevo-input" value="{{ current_user.email if current_user.is_authenticated else '' }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Phone Number *</label>
+            <input type="tel" name="customer_phone" required placeholder="+91 98XXXXXXXX" class="form-control orevo-input" value="{{ current_user.phone if current_user.is_authenticated and current_user.phone else '' }}">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Quantity (Min 2) *</label>
+              <input type="number" name="quantity" min="2" max="500" value="2" required class="form-control orevo-input font-mono">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Print Placement</label>
+              <select name="print_placement" class="form-select orevo-select">
+                <option value="Front + Back">Front + Back</option>
+                <option value="Front">Front Only</option>
+                <option value="Back">Back Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Additional Reference Images (Optional)</label>
+            <input type="file" id="refFilesInput" multiple accept=".png,.jpg,.jpeg,.svg,.pdf" class="form-control orevo-input">
+            <div id="refFilesCount" class="small font-mono text-muted mt-1"></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Special Instructions</label>
+            <textarea name="custom_instructions" rows="3" placeholder="Fabric GSM preference, print finish (DTG / screen / puff), sizing notes..." class="form-control orevo-textarea"></textarea>
+          </div>
+
+          <button type="submit" id="submitCustomBtn" class="btn btn-orevo w-100 py-3">SUBMIT CUSTOM ORDER</button>
+          <p class="small text-muted text-center mt-2 mb-0">Generates Front &amp; Back previews and assigns a trackable reference ID.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fabric@5.3.1/dist/fabric.min.js"></script>
+<script src="{{ url_for('static', filename='js/custom_studio.js') }}"></script>
+{% endblock %}

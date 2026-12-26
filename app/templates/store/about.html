@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}About OREVO — WEAR YOUR IDENTITY.{% endblock %}
+
+{% block content %}
+<!-- Hero / Brand Philosophy -->
+<section class="statement-band">
+  <div class="container">
+    <div class="eyebrow text-secondary mb-2">INTRODUCTION TO OREVO</div>
+    <h1 class="display-4 fw-bold mb-3">WEAR YOUR IDENTITY.</h1>
+    <p class="text-secondary mx-auto mb-0" style="max-width:680px;">
+      OREVO is an independent premium streetwear label built on heavyweight natural fabrics, architectural silhouettes, and unapologetic self-expression. Designed for those who create their own path instead of blending in.
+    </p>
+  </div>
+</section>
+
+<!-- Brand Story & Inspiration -->
+<section class="section-pad">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-6">
+        <img src="{{ url_for('static', filename='images/lifestyle-street-cafe.jpg') }}" alt="OREVO Studio Lookbook" class="img-fluid border">
+      </div>
+      <div class="col-lg-6">
+        <div class="eyebrow mb-2">BRAND STORY &amp; INSPIRATION</div>
+        <h2 class="fw-bold mb-3">NOT MADE TO BLEND IN.</h2>
+        <p class="text-muted">
+          Born from modern urban architecture, late-night street culture, and the raw confidence of independent creatives, OREVO started with one refusal: never compromise fabric weight or silhouette for fast-fashion shortcuts.
+        </p>
+        <p class="text-muted mb-4">
+          Every OREVO garment begins with custom-milled 250–480 GSM combed cotton and French terry, enzyme-washed for depth and structured with dropped shoulders that hold their shape wear after wear.
+        </p>
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">EXPLORE THE ARCHIVE</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Vision & Mission -->
+<section class="py-5 border-top border-bottom bg-white bg-opacity-50">
+  <div class="container py-3">
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="surface-card h-100">
+          <div class="eyebrow mb-2">01 // OUR VISION</div>
+          <h3 class="fw-bold mb-3">REDEFINING INDIAN &amp; GLOBAL STREETWEAR</h3>
+          <p class="text-muted mb-0">
+            To build a globally respected independent streetwear house rooted in India — where minimalist luxury tailoring, bold graphic storytelling, and enduring garment construction come together for a generation that dresses with intention.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="surface-card h-100">
+          <div class="eyebrow mb-2">02 // OUR MISSION</div>
+          <h3 class="fw-bold mb-3">SMALL BATCHES. ZERO COMPROMISE.</h3>
+          <p class="text-muted mb-0">
+            To craft small-batch oversized tees, statement graphics, and everyday street essentials using heavyweight cottons, precision screen printing, and transparent pricing — empowering every wearer to wear their identity boldly.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Brand Philosophy & Editorial Visuals -->
+<section class="section-pad">
+  <div class="container">
+    <div class="row g-5 align-items-center">
+      <div class="col-lg-5">
+        <div class="eyebrow mb-2">BRAND PHILOSOPHY</div>
+        <h2 class="fw-bold mb-3">YOUR STYLE. YOUR RULES. YOUR OREVO.</h2>
+        <p class="text-muted mb-3">
+          Streetwear is not a costume — it is daily armor. Our minimal neutral palette of raw cream, warm beige, charcoal, and obsidian black ensures every piece pairs effortlessly while standing unmistakably apart.
+        </p>
+        <div class="d-grid gap-2 small mb-4">
+          <div class="p-3 border bg-white"><strong>250–480 GSM Heavyweight Fabrics</strong> — Structured drape with breathable comfort.</div>
+          <div class="p-3 border bg-white"><strong>Boxy Drop-Shoulder Engineering</strong> — Tailored proportions tested across S to XXL.</div>
+          <div class="p-3 border bg-white"><strong>Limited Archive Capsules</strong> — Numbered batches built to outlast seasonal trends.</div>
+        </div>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('web.collections') }}" class="btn btn-orevo">VIEW COLLECTIONS</a>
+          <a href="{{ url_for('web.contact_page') }}" class="btn btn-orevo-outline">CONTACT STUDIO</a>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="row g-3">
+          <div class="col-6">
+            <img src="{{ url_for('static', filename='images/lookbook-charcoal-front.jpg') }}" alt="OREVO Campaign" class="w-100 border" style="aspect-ratio:3/4;object-fit:cover;">
+          </div>
+          <div class="col-6">
+            <img src="{{ url_for('static', filename='images/lookbook-cream-back.jpg') }}" alt="OREVO First Drop Craft" class="w-100 border" style="aspect-ratio:3/4;object-fit:cover;">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

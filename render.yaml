@@ -1,0 +1,73 @@
+services:
+  - type: web
+    name: orevo-storefront
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: flask --app run db upgrade && flask --app run seed-db && gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120 run:app
+    healthCheckPath: /healthz
+    autoDeploy: true
+    # For permanent customer uploads in production, upgrade plan and attach a Render Persistent Disk:
+    # disk:
+    #   name: orevo-uploads
+    #   mountPath: /var/data/orevo_uploads
+    #   sizeGB: 2
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: SECRET_KEY
+        generateValue: true
+      - key: WTF_CSRF_ENABLED
+        value: "true"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: MYSQL_SSL
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: DEFAULT_ADMIN_EMAIL
+        value: admin@orevo.in
+      - key: DEFAULT_ADMIN_PASSWORD
+        sync: false
+      - key: RAZORPAY_PAYMENT_LINK
+        value: https://razorpay.me/@rajyawardhanorevo
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: MAIL_FROM_NAME
+        value: OREVO
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: GOOGLE_SPREADSHEET_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: GOOGLE_SYNC_ENABLED
+        value: "true"
+      - key: GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: PERSISTENT_UPLOAD_DIR
+        sync: false

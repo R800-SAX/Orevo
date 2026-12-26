@@ -1,0 +1,187 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Admin Dashboard — OREVO{% endblock %}
+{% block page_heading %}DASHBOARD OVERVIEW{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4 py-3" id="systemStatusStrip">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 small">
+    <div class="d-flex flex-wrap align-items-center gap-4">
+      <div><span class="eyebrow me-2">MYSQL DATABASE:</span> <span id="dashMysqlBadge" class="badge bg-secondary rounded-0">Checking...</span> <span id="dashMysqlMeta" class="text-muted font-mono ms-1"></span></div>
+      <div><span class="eyebrow me-2">RAZORPAY GATEWAY:</span> <span id="dashRzpBadge" class="badge bg-secondary rounded-0">Checking...</span></div>
+      <div><span class="eyebrow me-2">GOOGLE SHEETS:</span> <span id="dashSheetsBadge" class="badge bg-secondary rounded-0">Checking...</span></div>
+      <div><span class="eyebrow me-2">NEW ENQUIRIES:</span> <a href="{{ url_for('web.admin_custom_bulk_orders') }}" id="dashEnquiryBadge" class="badge bg-dark rounded-0">0 Custom · 0 Bulk</a></div>
+    </div>
+    <a href="{{ url_for('web.admin_integrations') }}" class="eyebrow text-dark border-bottom border-dark pb-1">INTEGRATION DETAILS</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4" id="kpiGrid"></div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="eyebrow mb-2">LAST 30 DAYS</div>
+      <h5 class="fw-bold mb-3">DAILY SALES (INR)</h5>
+      <canvas id="dailySalesChart" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="eyebrow mb-2">MONTHLY TREND</div>
+      <h5 class="fw-bold mb-3">MONTHLY REVENUE (INR)</h5>
+      <canvas id="monthlyRevenueChart" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="eyebrow mb-2">TOP PERFORMERS</div>
+      <h5 class="fw-bold mb-3">BEST SELLING PRODUCTS</h5>
+      <canvas id="bestSellersChart" height="140"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="surface-card">
+      <div class="eyebrow mb-2">CATEGORY MIX</div>
+      <h5 class="fw-bold mb-3">CATEGORY-WISE SALES</h5>
+      <canvas id="categorySalesChart" height="140"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="surface-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">RECENT ORDERS</h5>
+        <a href="{{ url_for('web.admin_orders') }}" class="eyebrow text-dark">MANAGE ALL</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Order ID</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead>
+          <tbody id="recentOrdersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="surface-card">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">LOW STOCK ALERTS</h5>
+        <a href="{{ url_for('web.admin_inventory') }}" class="eyebrow text-dark">RESTOCK</a>
+      </div>
+      <div id="lowStockList" class="small"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const data = await OREVO.api('/api/admin/dashboard');
+  const integ = data.integrations || {};
+  if (integ.mysql) {
+    const m = integ.mysql;
+    const mb = document.getElementById('dashMysqlBadge');
+    mb.textContent = m.status_label;
+    mb.className = `badge rounded-0 ${m.connected ? 'bg-success' : 'bg-danger'}`;
+    document.getElementById('dashMysqlMeta').textContent = m.connected ? `${m.active_database} · v${m.version} · ${m.table_count} tables (${m.latency_ms}ms)` : m.message;
+  }
+  if (integ.razorpay) {
+    const r = integ.razorpay;
+    const rb = document.getElementById('dashRzpBadge');
+    rb.textContent = r.status_label;
+    rb.className = `badge rounded-0 ${r.configured ? 'bg-dark' : 'bg-warning text-dark'}`;
+  }
+  if (integ.google_sheets) {
+    const s = integ.google_sheets;
+    const sb = document.getElementById('dashSheetsBadge');
+    sb.textContent = s.configured ? 'Configured' : 'Pending Configuration';
+    sb.className = `badge rounded-0 ${s.configured ? 'bg-success' : 'bg-warning text-dark'}`;
+  }
+  const k = data.kpis;
+  const enqBadge = document.getElementById('dashEnquiryBadge');
+  if (enqBadge) {
+    const nc = k.new_custom_orders || 0;
+    const nb = k.new_bulk_enquiries || 0;
+    enqBadge.textContent = `${nc} Custom · ${nb} Bulk`;
+    enqBadge.className = `badge rounded-0 ${(nc + nb) > 0 ? 'bg-warning text-dark' : 'bg-dark'}`;
+  }
+  const kpis = [
+    ['Total Revenue', OREVO.formatINR(k.total_revenue), 'Eligible MySQL sales'],
+    ['Total Orders', k.total_orders, `${k.pending_orders} pending`],
+    ['Total Customers', k.total_customers, 'Registered members'],
+    ['Total Products', k.total_products, `${k.low_stock_products} low-stock SKUs`],
+    ['Pending Orders', k.pending_orders, 'Requires fulfillment'],
+    ['Low Stock Products', k.low_stock_products, 'Variants at/below threshold'],
+    ['Total Expenses', OREVO.formatINR(k.total_expenses), 'Logged operating costs'],
+    ['Estimated Net Profit', OREVO.formatINR(k.estimated_net_profit), `Gross: ${OREVO.formatINR(k.gross_profit)}`]
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(item => `
+    <div class="col-6 col-xl-3">
+      <div class="kpi-card">
+        <div class="eyebrow">${item[0]}</div>
+        <div class="kpi-value">${item[1]}</div>
+        <div class="small text-muted mt-1">${item[2]}</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Charts
+  const c = data.charts;
+  new Chart(document.getElementById('dailySalesChart'), {
+    type: 'line',
+    data: {
+      labels: c.daily_sales.map(x => x.date.slice(5)),
+      datasets: [{ label: 'Revenue (₹)', data: c.daily_sales.map(x => x.revenue), borderColor: '#111111', backgroundColor: 'rgba(17,17,17,0.08)', fill: true, tension: 0.25 }]
+    },
+    options: { plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('monthlyRevenueChart'), {
+    type: 'bar',
+    data: {
+      labels: c.monthly_revenue.map(x => x.month),
+      datasets: [{ label: 'Revenue (₹)', data: c.monthly_revenue.map(x => x.revenue), backgroundColor: '#111111' }]
+    },
+    options: { plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('bestSellersChart'), {
+    type: 'bar',
+    data: {
+      labels: c.best_selling_products.map(x => x.name.slice(0, 22)),
+      datasets: [{ label: 'Units Sold', data: c.best_selling_products.map(x => x.units), backgroundColor: '#3A3834' }]
+    },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('categorySalesChart'), {
+    type: 'doughnut',
+    data: {
+      labels: c.category_sales.map(x => x.category),
+      datasets: [{ data: c.category_sales.map(x => x.revenue), backgroundColor: ['#111111', '#4E4B45', '#9C968B', '#D5CEC0'] }]
+    }
+  });
+
+  document.getElementById('recentOrdersBody').innerHTML = data.recent_orders.length
+    ? data.recent_orders.map(o => `
+        <tr>
+          <td class="font-mono small">${o.order_number}</td>
+          <td>${o.full_name}</td>
+          <td class="font-mono">${OREVO.formatINR(o.total_amount)}</td>
+          <td><span class="badge bg-secondary rounded-0">${o.payment_method} (${o.payment_status})</span></td>
+          <td><span class="badge bg-dark rounded-0">${o.order_status}</span></td>
+        </tr>`).join('')
+    : '<tr><td colspan="5" class="text-muted text-center py-3">No orders recorded yet.</td></tr>';
+
+  document.getElementById('lowStockList').innerHTML = data.low_stock.length
+    ? data.low_stock.map(v => `
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <div><strong>${v.product_name}</strong><div class="text-muted font-mono">${v.sku} · Size ${v.size}</div></div>
+          <span class="badge ${v.stock_quantity === 0 ? 'bg-danger' : 'bg-warning text-dark'} rounded-0 align-self-center">${v.stock_quantity} left</span>
+        </div>`).join('')
+    : '<p class="text-muted mb-0">All variants are sufficiently stocked.</p>';
+});
+</script>
+{% endblock %}

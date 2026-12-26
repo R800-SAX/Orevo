@@ -1,0 +1,101 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Google Sheets Integration — OREVO Admin{% endblock %}
+{% block page_heading %}GOOGLE SHEETS INTEGRATION{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="surface-card h-100">
+      <h5 class="fw-bold mb-3">CONNECTION & SYNC STATUS</h5>
+      <div id="gsStatusBox" class="small mb-4">Loading...</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button onclick="gsAction('/api/admin/sheets/test')" class="btn btn-orevo-outline btn-sm">TEST CONNECTION</button>
+        <button onclick="gsAction('/api/admin/sheets/sync')" class="btn btn-orevo btn-sm">MANUAL FULL SYNC</button>
+        <button onclick="gsAction('/api/admin/sheets/retry')" class="btn btn-orevo-outline btn-sm">RETRY FAILED</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <form id="gsConfigForm" class="surface-card h-100">
+      <h5 class="fw-bold mb-3">SPREADSHEET CONFIGURATION</h5>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Google Spreadsheet ID</label>
+        <input type="text" id="gsSpreadsheetId" placeholder="Paste spreadsheet ID from URL" class="form-control orevo-input font-mono">
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Service Account JSON Path</label>
+        <input type="text" id="gsServiceFile" placeholder="credentials/google-service-account.json" class="form-control orevo-input font-mono">
+      </div>
+      <div class="form-check mb-3">
+        <input type="checkbox" id="gsEnabled" class="form-check-input" checked>
+        <label class="form-check-label small" for="gsEnabled">Enable automatic background synchronization</label>
+      </div>
+      <button type="submit" class="btn btn-orevo">SAVE CONFIGURATION</button>
+    </form>
+  </div>
+</div>
+
+<div class="surface-card p-0">
+  <div class="p-3 border-bottom fw-bold">SYNCHRONIZATION LOGS</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-dark"><tr><th>Time</th><th>Type</th><th>Entity</th><th>Worksheet</th><th>Status</th><th>Rows</th><th>Message</th></tr></thead>
+      <tbody id="gsLogsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadSheets);
+async function loadSheets() {
+  const res = await OREVO.api('/api/admin/sheets/status');
+  const s = res.sheets;
+  document.getElementById('gsSpreadsheetId').value = s.spreadsheet_id || '';
+  document.getElementById('gsEnabled').checked = !!s.enabled;
+  document.getElementById('gsStatusBox').innerHTML = `
+    <div class="mb-1"><strong>Spreadsheet:</strong> ${s.spreadsheet_name}</div>
+    <div class="mb-1"><strong>Credentials File Present:</strong> ${s.credentials_exists ? 'Yes' : 'No'}</div>
+    <div class="mb-1"><strong>Last Sync Time:</strong> <span class="font-mono">${s.last_sync_at || 'Not synced yet'}</span></div>
+    <div><strong>Pending Queue:</strong> ${s.pending_count} · <strong>Failed Queue:</strong> <span class="text-danger">${s.failed_count}</span></div>
+  `;
+  document.getElementById('gsLogsBody').innerHTML = s.recent_logs.length ? s.recent_logs.map(l => `
+    <tr>
+      <td class="font-mono small">${(l.created_at || '').slice(0, 19).replace('T', ' ')}</td>
+      <td class="small">${l.sync_type}</td>
+      <td class="small">${l.entity_type} #${l.entity_id || ''}</td>
+      <td class="small">${l.worksheet_name}</td>
+      <td><span class="badge ${l.status==='success'?'bg-success':(l.status==='failed'?'bg-danger':'bg-secondary')} rounded-0">${l.status}</span></td>
+      <td class="font-mono small">${l.records_synced}</td>
+      <td class="small">${l.message || ''}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="7" class="text-center py-3 text-muted">No sync logs yet.</td></tr>';
+}
+
+async function gsAction(url) {
+  try {
+    const res = await OREVO.api(url, { method: 'POST' });
+    OREVO.toast(res.message || 'Done.');
+    loadSheets();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+    loadSheets();
+  }
+}
+
+document.getElementById('gsConfigForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await OREVO.api('/api/admin/sheets/config', {
+    method: 'POST',
+    body: JSON.stringify({
+      spreadsheet_id: document.getElementById('gsSpreadsheetId').value,
+      service_account_file: document.getElementById('gsServiceFile').value,
+      enabled: document.getElementById('gsEnabled').checked
+    })
+  });
+  OREVO.toast('Configuration saved.');
+  loadSheets();
+});
+</script>
+{% endblock %}

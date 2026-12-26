@@ -1,0 +1,13 @@
+{% macro coming_soon_box(compact=false, extra_class='', extra_style='') %}
+<div class="orevo-coming-soon {% if compact %}orevo-coming-soon--compact{% endif %} {{ extra_class }}" {% if extra_style %}style="{{ extra_style }}"{% endif %} role="img" aria-label="OREVO First Drop — Coming Soon">
+  <div class="orevo-coming-soon__frame">
+    {% if not compact %}
+      <span class="orevo-coming-soon__eyebrow">OREVO — FIRST DROP</span>
+    {% endif %}
+    <span class="orevo-coming-soon__title">COMING SOON</span>
+    {% if compact %}
+      <span class="orevo-coming-soon__eyebrow">OREVO</span>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}

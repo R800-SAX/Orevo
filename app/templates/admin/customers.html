@@ -1,0 +1,174 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Customers — OREVO Admin{% endblock %}
+{% block page_heading %}CUSTOMER MANAGEMENT{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <input type="text" id="custSearch" placeholder="Search customer name, email, phone..." class="form-control orevo-input" style="max-width:340px;">
+  <button type="button" class="btn btn-orevo btn-sm" data-bs-toggle="modal" data-bs-target="#announceModal">SEND ANNOUNCEMENT TO CUSTOMERS</button>
+</div>
+
+<div class="surface-card p-0">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark"><tr><th>ID</th><th>Name</th><th>Email &amp; Verification</th><th>Phone</th><th>Joined</th><th>Orders</th><th>Spending</th><th>Actions</th></tr></thead>
+      <tbody id="custBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Customer Profile & Order History Modal -->
+<div class="modal fade" id="custDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content rounded-0">
+      <div class="modal-header bg-dark text-white rounded-0">
+        <div>
+          <div class="eyebrow text-secondary" style="font-size:10px;">CUSTOMER PROFILE &amp; ORDER HISTORY</div>
+          <h5 class="modal-title fw-bold mb-0" id="cdModalTitle">CUSTOMER</h5>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4" id="cdModalBody">Loading...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Announcement Modal -->
+<div class="modal fade" id="announceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="announceForm" class="modal-content rounded-0">
+      <div class="modal-header bg-dark text-white rounded-0">
+        <h5 class="modal-title fw-bold mb-0">SEND CUSTOMER ANNOUNCEMENT</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Title *</label>
+          <input type="text" id="annTitle" required placeholder="e.g. THE FIRST DROP RESTOCK LIVE" class="form-control orevo-input">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Message *</label>
+          <textarea id="annMessage" rows="3" required class="form-control orevo-textarea" placeholder="Message shown in customer account notification centres"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer rounded-0">
+        <button type="submit" class="btn btn-orevo">PUBLISH ANNOUNCEMENT</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadCustomers);
+document.getElementById('custSearch').addEventListener('input', loadCustomers);
+
+async function loadCustomers() {
+  const q = document.getElementById('custSearch').value.trim();
+  const res = await OREVO.api('/api/admin/customers' + (q ? `?q=${encodeURIComponent(q)}` : ''));
+  document.getElementById('custBody').innerHTML = res.customers.length ? res.customers.map(c => `
+    <tr>
+      <td class="font-mono small">${c.id}</td>
+      <td class="fw-semibold small">${c.full_name}</td>
+      <td class="small">
+        <div>${c.email}</div>
+        <span class="badge rounded-0 ${c.is_email_verified ? 'bg-success' : 'bg-warning text-dark'}" style="font-size:10px;">${c.is_email_verified ? 'VERIFIED' : 'UNVERIFIED'}</span>
+      </td>
+      <td class="font-mono small">${c.phone || '—'}${c.is_phone_verified ? ' <span class="badge bg-dark rounded-0" style="font-size:9px;">OK</span>' : ''}</td>
+      <td class="small">${(c.created_at || '').slice(0, 10)}</td>
+      <td class="font-mono">${c.total_orders}</td>
+      <td class="font-mono fw-semibold">${OREVO.formatINR(c.total_spending)}</td>
+      <td>
+        <div class="d-flex gap-1">
+          <button onclick="viewCustomer(${c.id})" class="btn btn-orevo btn-sm">Inspect</button>
+          <button onclick="toggleCust(${c.id})" class="btn btn-sm rounded-0 ${c.is_active ? 'btn-outline-dark' : 'btn-outline-danger'}">${c.is_active ? 'Active' : 'Disabled'}</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="8" class="text-center py-4 text-muted">No customers registered yet.</td></tr>';
+}
+
+async function viewCustomer(id) {
+  const modalEl = document.getElementById('custDetailModal');
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  document.getElementById('cdModalBody').innerHTML = '<div class="py-4 text-center text-muted">Loading customer records...</div>';
+
+  const res = await OREVO.api(`/api/admin/customers/${id}`);
+  const c = res.customer;
+  document.getElementById('cdModalTitle').textContent = `${c.full_name} (${c.email})`;
+
+  const addrs = c.addresses || [];
+  const orders = c.orders || [];
+
+  document.getElementById('cdModalBody').innerHTML = `
+    <div class="row g-4 mb-4">
+      <div class="col-md-6">
+        <div class="p-3 border bg-white h-100 small d-grid gap-1">
+          <div class="eyebrow mb-1">ACCOUNT PROFILE</div>
+          <div><strong>Name:</strong> ${c.full_name}</div>
+          <div><strong>Email:</strong> ${c.email} (${c.is_email_verified ? 'Verified' : 'Unverified'})</div>
+          <div><strong>Phone:</strong> <span class="font-mono">${c.phone || 'Not provided'}</span> (${c.is_phone_verified ? 'Verified' : 'Unverified'})</div>
+          <div><strong>Joined:</strong> ${(c.created_at || '').slice(0, 16).replace('T', ' ')}</div>
+          <div><strong>Total Orders:</strong> ${c.total_orders} · <strong>Total Spent:</strong> <span class="font-mono">${OREVO.formatINR(c.total_spending)}</span></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="p-3 border bg-white h-100 small">
+          <div class="eyebrow mb-2">SAVED DELIVERY ADDRESSES</div>
+          ${addrs.length ? addrs.map(a => `<div class="mb-2 pb-2 border-bottom"><strong>${a.full_name}</strong> (${a.phone})${a.is_default ? ' <span class="badge bg-dark rounded-0">DEFAULT</span>' : ''}<br>${a.address_line}, ${a.city}, ${a.state} - <span class="font-mono">${a.pin_code}</span></div>`).join('') : '<div class="text-muted">No saved addresses.</div>'}
+        </div>
+      </div>
+    </div>
+
+    <div class="eyebrow mb-2">CUSTOMER ORDERS &amp; NOTIFICATION LOGS</div>
+    <div class="border bg-white p-3 small">
+      ${orders.length ? orders.map(o => {
+        const notifs = o.notifications || [];
+        return `
+        <div class="py-3 border-bottom">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+              <span class="font-mono fw-bold">${o.order_number}</span>
+              <span class="text-muted ms-2">${(o.created_at || '').slice(0, 10)}</span>
+              <span class="badge bg-dark rounded-0 ms-1">${o.order_status_label || o.order_status}</span>
+              <span class="badge bg-secondary rounded-0 ms-1">${o.payment_method}: ${o.payment_status.toUpperCase()}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="font-mono fw-bold">${OREVO.formatINR(o.total_amount)}</span>
+              <a href="/admin/orders" class="btn btn-orevo-outline btn-sm py-0">Manage in Orders</a>
+            </div>
+          </div>
+          <div class="text-muted mb-1">${o.items.map(i => `${i.product_name} (${i.size}${i.color ? ', ' + i.color : ''} × ${i.quantity})`).join(' · ')}</div>
+          <div class="font-mono" style="font-size:11px;">
+            Notifications: ${notifs.length ? notifs.map(n => `[${n.channel.toUpperCase()}: ${n.status.toUpperCase()}]`).join(' ') : 'None queued yet'}
+          </div>
+        </div>
+      `;
+      }).join('') : '<div class="text-muted">This customer has no orders yet.</div>'}
+    </div>
+  `;
+}
+
+async function toggleCust(id) {
+  await OREVO.api(`/api/admin/customers/${id}/toggle-active`, { method: 'PUT' });
+  loadCustomers();
+}
+
+document.getElementById('announceForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const res = await OREVO.api('/api/admin/customers/announce', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: document.getElementById('annTitle').value.trim(),
+        message: document.getElementById('annMessage').value.trim()
+      })
+    });
+    OREVO.toast(res.message);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('announceModal')).hide();
+    e.target.reset();
+  } catch (err) { OREVO.toast(err.message, true); }
+});
+</script>
+{% endblock %}

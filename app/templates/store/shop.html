@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5 border-bottom bg-white bg-opacity-50">
+  <div class="container">
+    <div class="eyebrow mb-1">OREVO CATALOG</div>
+    <h1 class="fw-bold mb-2">{{ page_title }}</h1>
+    <p class="text-muted mb-0">Heavyweight boxy tees, graphic drops, and core street silhouettes.</p>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="row g-3 align-items-center mb-4 pb-3 border-bottom">
+      <div class="col-md-3">
+        <select id="filterCategory" class="form-select orevo-select">
+          <option value="">All Categories</option>
+          {% for c in categories %}
+            <option value="{{ c.slug }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="filterSize" class="form-select orevo-select">
+          <option value="">All Sizes</option>
+          <option value="S">Size S</option>
+          <option value="M">Size M</option>
+          <option value="L">Size L</option>
+          <option value="XL">Size XL</option>
+          <option value="XXL">Size XXL</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select id="filterSort" class="form-select orevo-select">
+          <option value="newest">Sort: Newest</option>
+          <option value="bestselling">Sort: Best Selling</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+        </select>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <span id="productCountLabel" class="eyebrow">LOADING...</span>
+      </div>
+    </div>
+
+    <div id="shopGrid" class="row g-4"></div>
+    <div id="shopPagination" class="d-flex justify-content-center gap-2 mt-5"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const filterMode = "{{ filter_mode }}";
+let currentPage = 1;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('category')) document.getElementById('filterCategory').value = params.get('category');
+  if (params.get('sort')) document.getElementById('filterSort').value = params.get('sort');
+
+  ['filterCategory', 'filterSize', 'filterSort'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { currentPage = 1; loadProducts(); });
+  });
+  loadProducts();
+});
+
+async function loadProducts() {
+  const cat = document.getElementById('filterCategory').value;
+  const size = document.getElementById('filterSize').value;
+  const sort = document.getElementById('filterSort').value;
+  const qs = new URLSearchParams({ page: currentPage, per_page: 12, sort });
+  if (cat) qs.set('category', cat);
+  if (size) qs.set('size', size);
+  if (filterMode === 'new_arrivals') qs.set('new_arrival', '1');
+
+  const data = await OREVO.api('/api/products?' + qs.toString());
+  const grid = document.getElementById('shopGrid');
+  document.getElementById('productCountLabel').textContent = `${data.pagination.total} PIECES`;
+
+  if (!data.products.length) {
+    grid.innerHTML = `<div class="col-12 text-center py-5 text-muted">No products match your selected filters.</div>`;
+    document.getElementById('shopPagination').innerHTML = '';
+    return;
+  }
+
+  grid.innerHTML = data.products.map(p => {
+    const isSample = (p.sku || '').startsWith('ORV-FD-') || (p.fabric_details || '').toLowerCase().includes('sample');
+    const viewButtons = p.images && p.images.length > 1
+      ? `<div class="position-absolute bottom-0 start-0 end-0 p-1 d-flex justify-content-center gap-1" style="background:rgba(247,244,238,0.85);">
+          ${p.images.slice(0, 2).map((img, idx) => `<button type="button" class="btn btn-sm rounded-0 border border-dark py-0 px-2 font-mono js-view-toggle ${idx===0?'bg-dark text-white':'bg-white text-dark'}" style="font-size:10px;" data-img-src="${img.image_url}">${idx===0?'FRONT':'BACK'}</button>`).join('')}
+        </div>`
+      : '';
+    return `
+    <div class="col-6 col-lg-3">
+      <div class="product-card" data-product-id="${p.id}">
+        <div class="product-media">
+          <a href="/product/${p.slug}">${OREVO.mediaHTML(p.primary_image, p.name, 'js-card-img')}</a>
+          ${isSample ? '<span class="product-badge">SAMPLE · FIRST DROP</span>' : (p.is_bestseller ? '<span class="product-badge">BESTSELLER</span>' : (p.is_new_arrival ? '<span class="product-badge">NEW DROP</span>' : ''))}
+          <button class="wishlist-btn" type="button" onclick="OREVO.addToWishlist(${p.id})"><i class="bi bi-heart"></i></button>
+          ${viewButtons}
+        </div>
+        <div class="product-info">
+          <a href="/product/${p.slug}" class="product-title">${p.name}</a>
+          <div class="product-price">
+            ${OREVO.formatINR(p.effective_price)}
+            ${p.discount_price && p.discount_price < p.selling_price ? `<span class="price-strike">${OREVO.formatINR(p.selling_price)}</span>` : ''}
+          </div>
+          <div class="size-pills">
+            ${p.variants.map(v => `<button type="button" class="size-pill js-card-size-pill ${v.stock_quantity <= 0 ? 'oos' : ''}" data-size="${v.size}" data-stock="${v.stock_quantity}">${v.size}</button>`).join('')}
+          </div>
+          <div class="small font-mono text-muted mt-2 js-card-stock-label">${p.total_stock > 0 ? `In Stock (${p.total_stock})` : 'Out of Stock'}</div>
+          <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-2 js-quick-add" data-product-id="${p.id}">ADD TO CART</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const pag = document.getElementById('shopPagination');
+  let pagHtml = '';
+  for (let i = 1; i <= data.pagination.pages; i++) {
+    pagHtml += `<button class="btn ${i === data.pagination.page ? 'btn-orevo' : 'btn-orevo-outline'} btn-sm" onclick="currentPage=${i};loadProducts()">${i}</button>`;
+  }
+  pag.innerHTML = pagHtml;
+}
+</script>
+{% endblock %}

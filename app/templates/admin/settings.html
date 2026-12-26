@@ -1,0 +1,43 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Website Settings — OREVO Admin{% endblock %}
+{% block page_heading %}WEBSITE SETTINGS{% endblock %}
+
+{% block content %}
+<form id="settingsForm" class="surface-card" style="max-width:760px;">
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label small fw-semibold">Brand Name</label><input type="text" name="brand_name" class="form-control orevo-input"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Tagline</label><input type="text" name="tagline" class="form-control orevo-input"></div>
+    <div class="col-12"><label class="form-label small fw-semibold">Announcement Bar Text</label><input type="text" name="announcement_text" class="form-control orevo-input"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Support Email</label><input type="email" name="support_email" class="form-control orevo-input"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold">Support Phone</label><input type="text" name="support_phone" class="form-control orevo-input"></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold">Shipping Fee (₹)</label><input type="number" name="shipping_fee" class="form-control orevo-input font-mono"></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold">Free Shipping Above (₹)</label><input type="number" name="free_shipping_threshold" class="form-control orevo-input font-mono"></div>
+    <div class="col-md-4"><label class="form-label small fw-semibold">Low Stock Alert Threshold</label><input type="number" name="low_stock_threshold" class="form-control orevo-input font-mono"></div>
+    <div class="col-12"><label class="form-label small fw-semibold">Estimated Delivery Timeframe (Optional — shown on order emails only if set)</label><input type="text" name="estimated_delivery_timeframe" placeholder="Leave blank to omit, or e.g. 4–6 Business Days across India" class="form-control orevo-input"></div>
+  </div>
+  <button type="submit" class="btn btn-orevo mt-4">SAVE SETTINGS</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const res = await OREVO.api('/api/admin/settings');
+  const f = document.getElementById('settingsForm');
+  Object.entries(res.settings).forEach(([k, v]) => {
+    if (f.elements[k]) f.elements[k].value = v || '';
+  });
+});
+
+document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const payload = {};
+  ['brand_name','tagline','announcement_text','support_email','support_phone','shipping_fee','free_shipping_threshold','low_stock_threshold','estimated_delivery_timeframe'].forEach(k => {
+    payload[k] = f.elements[k].value;
+  });
+  await OREVO.api('/api/admin/settings', { method: 'PUT', body: JSON.stringify(payload) });
+  OREVO.toast('Settings saved.');
+});
+</script>
+{% endblock %}

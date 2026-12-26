@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "partials/coming_soon.html" import coming_soon_box %}
+{% block title %}Search — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5 border-bottom">
+  <div class="container">
+    <div class="eyebrow mb-1">SEARCH ARCHIVE</div>
+    <h1 class="fw-bold mb-3">FIND YOUR PIECE</h1>
+    <form action="{{ url_for('web.search') }}" method="get" class="d-flex gap-2" style="max-width:560px;">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search tees, hoodies, SKU, fabric..." class="form-control orevo-input">
+      <button type="submit" class="btn btn-orevo">SEARCH</button>
+    </form>
+  </div>
+</section>
+
+<section class="section-pad">
+  <div class="container">
+    {% if query %}
+      <p class="eyebrow mb-4">{{ products|length }} RESULT(S) FOR "{{ query|upper }}"</p>
+    {% endif %}
+    {% if products %}
+    <div class="row g-4">
+      {% for p in products %}
+      <div class="col-6 col-lg-3">
+        <div class="product-card" data-product-id="{{ p.id }}">
+          <div class="product-media">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}">
+              {% if p.primary_image_url %}
+                <img src="{{ p.primary_image_url }}" alt="{{ p.name }}" onerror="OREVO.handleImgError(this)">
+              {% else %}
+                {{ coming_soon_box() }}
+              {% endif %}
+            </a>
+            <button class="wishlist-btn" type="button" onclick="OREVO.addToWishlist({{ p.id }})"><i class="bi bi-heart"></i></button>
+          </div>
+          <div class="product-info">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}" class="product-title">{{ p.name }}</a>
+            <div class="product-price">₹{{ "{:,.0f}".format(p.effective_price) }}</div>
+            <div class="size-pills">
+              {% for v in p.variants %}
+                <button type="button" class="size-pill js-card-size-pill {% if v.stock_quantity <= 0 %}oos{% endif %}" data-size="{{ v.size }}">{{ v.size }}</button>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-3 js-quick-add" data-product-id="{{ p.id }}">QUICK ADD</button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% elif query %}
+      <div class="surface-card text-center py-5">
+        <p class="mb-3">No streetwear pieces matched "{{ query }}".</p>
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">BROWSE ALL PRODUCTS</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

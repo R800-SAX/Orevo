@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Bulk T-Shirt Orders — OREVO{% endblock %}
+
+{% block content %}
+<section class="statement-band py-5">
+  <div class="container py-3">
+    <div class="eyebrow text-secondary mb-2">MERCHANDISE &amp; INSTITUTIONAL PRODUCTION</div>
+    <h1 class="display-4 fw-bold mb-2">BULK ORDERS</h1>
+    <p class="eyebrow text-light mb-3">BIG IDEAS. BULK PRINTS.</p>
+    <p class="text-secondary mx-auto mb-0" style="max-width:680px;">
+      From college societies and university fests to startups, corporate teams, and sports communities — custom heavyweight OREVO tees built to your exact specifications.
+    </p>
+  </div>
+</section>
+
+<section class="section-pad">
+  <div class="container">
+    <!-- Target Customers Strip -->
+    <div class="mb-5">
+      <div class="eyebrow mb-2">WHO WE PRODUCE FOR</div>
+      <div class="row g-2">
+        {% for group in [
+          'Colleges & Universities',
+          'College Societies & Clubs',
+          'Corporate Companies',
+          'Startups & Businesses',
+          'Schools & Institutions',
+          'Events & Festivals',
+          'Sports Teams & Communities'
+        ] %}
+        <div class="col-6 col-md-4 col-lg-3">
+          <div class="p-3 border bg-white small fw-semibold text-uppercase" style="letter-spacing:0.06em;">{{ group }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="row g-5">
+      <!-- Pricing Transparency & Process -->
+      <div class="col-lg-4">
+        <div class="surface-card mb-4">
+          <div class="eyebrow text-dark mb-2">CUSTOM QUOTATION POLICY</div>
+          <h4 class="fw-bold mb-3">TAILORED BULK PRICING</h4>
+          <p class="small text-muted mb-3">
+            We do not publish fixed bulk prices because every bulk order is quoted accurately based on your exact production requirements:
+          </p>
+          <ul class="small text-muted ps-3 d-grid gap-2 mb-0">
+            <li><strong>Total Quantity:</strong> Tiered manufacturing efficiency scales with volume.</li>
+            <li><strong>Fabric &amp; Fit:</strong> Choice of 220–280 GSM cotton, French terry, Oversized or Regular Fit.</li>
+            <li><strong>Printing Method:</strong> High-density screen print, DTG, puff ink, or embroidery.</li>
+            <li><strong>Customization:</strong> Neck labels, multi-side prints, and individual polybag packing.</li>
+          </ul>
+        </div>
+        <div class="surface-card">
+          <div class="eyebrow text-dark mb-2">DIRECT MERCHANDISING DESK</div>
+          <p class="small text-muted mb-2">Have an urgent festival or corporate launch deadline?</p>
+          <div class="small font-mono mb-1">Email: <a href="mailto:{{ support_email }}" class="text-decoration-underline">{{ support_email }}</a></div>
+          <div class="small font-mono">Contact: <a href="tel:{{ support_phone|replace(' ', '') }}">{{ support_phone }}</a></div>
+        </div>
+      </div>
+
+      <!-- Bulk Order Enquiry Form -->
+      <div class="col-lg-8">
+        <form id="bulkOrderForm" class="surface-card" enctype="multipart/form-data">
+          <div class="eyebrow text-dark mb-3">REQUEST A CUSTOM BULK QUOTATION</div>
+          <div id="bulkOrderAlert" class="alert rounded-0 d-none mb-4"></div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Contact Name *</label>
+              <input type="text" name="contact_name" required class="form-control orevo-input" value="{{ current_user.full_name if current_user.is_authenticated else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Organization / Company Name *</label>
+              <input type="text" name="organization_name" required placeholder="College / Club / Startup / Company" class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email *</label>
+              <input type="email" name="email" required class="form-control orevo-input" value="{{ current_user.email if current_user.is_authenticated else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Phone Number *</label>
+              <input type="tel" name="phone" required placeholder="+91 98XXXXXXXX" class="form-control orevo-input" value="{{ current_user.phone if current_user.is_authenticated and current_user.phone else '' }}">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">T-Shirt Type *</label>
+              <select name="tshirt_type" required class="form-select orevo-select">
+                <option value="Oversized">Oversized (260 GSM Boxy)</option>
+                <option value="Regular Fit">Regular Fit (220 GSM Classic)</option>
+                <option value="Mixed (Oversized + Regular)">Mixed (Oversized &amp; Regular Fit)</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Total Quantity Required *</label>
+              <input type="number" name="total_quantity" id="bulkTotalQty" min="1" value="50" required class="form-control orevo-input font-mono">
+            </div>
+
+            <div class="col-12">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="form-label small fw-semibold mb-0">Available Sizes &amp; Size-Wise Quantity Breakdown</label>
+                <span class="small font-mono text-muted" id="sizeSumReadout">Breakdown sum: 0</span>
+              </div>
+              <div class="row g-2">
+                {% for sz in ['S', 'M', 'L', 'XL', 'XXL'] %}
+                <div class="col-4 col-sm">
+                  <label class="form-label small font-mono">{{ sz }}</label>
+                  <input type="number" min="0" value="0" class="form-control orevo-input font-mono js-bulk-size" data-size="{{ sz }}">
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">T-Shirt Colours *</label>
+              <input type="text" name="tshirt_colors" required placeholder="e.g. Washed Black, Vintage Cream, Charcoal" class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Printing Requirements *</label>
+              <input type="text" name="printing_requirements" required placeholder="e.g. Front chest logo + Large back print (Screen Print)" class="form-control orevo-input">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Delivery Location *</label>
+              <input type="text" name="delivery_location" required placeholder="City, State / PIN Code" class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Expected Delivery Date</label>
+              <input type="date" name="expected_delivery_date" class="form-control orevo-input">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Upload Logo / Design / Reference (PNG, JPG, WEBP, PDF · Max 10 MB)</label>
+              <input type="file" name="design_file" accept=".png,.jpg,.jpeg,.webp,.pdf" class="form-control orevo-input">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Additional Instructions</label>
+              <textarea name="additional_instructions" rows="3" placeholder="Packaging requests, custom neck labels, event deadlines..." class="form-control orevo-textarea"></textarea>
+            </div>
+          </div>
+
+          <button type="submit" id="submitBulkBtn" class="btn btn-orevo w-100 mt-4 py-3">GET A BULK QUOTE</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateBulkSum() {
+  let total = 0;
+  document.querySelectorAll('.js-bulk-size').forEach(inp => {
+    total += Math.max(0, Number(inp.value || 0));
+  });
+  document.getElementById('sizeSumReadout').textContent = `Breakdown sum: ${total}`;
+}
+document.querySelectorAll('.js-bulk-size').forEach(inp => inp.addEventListener('input', updateBulkSum));
+
+document.getElementById('bulkOrderForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = document.getElementById('submitBulkBtn');
+  const alertBox = document.getElementById('bulkOrderAlert');
+  btn.disabled = true;
+  btn.textContent = 'SUBMITTING ENQUIRY...';
+  alertBox.classList.add('d-none');
+
+  const sizeBreakdown = {};
+  document.querySelectorAll('.js-bulk-size').forEach(inp => {
+    sizeBreakdown[inp.dataset.size] = Math.max(0, Number(inp.value || 0));
+  });
+
+  try {
+    const fd = new FormData(f);
+    fd.set('size_breakdown_json', JSON.stringify(sizeBreakdown));
+    const res = await OREVO.api('/api/bulk-orders', { method: 'POST', body: fd });
+    alertBox.innerHTML = `<strong>Enquiry Submitted!</strong> Reference Number: <span class="font-mono fw-bold">${res.reference_number}</span><br>${res.message}`;
+    alertBox.className = 'alert alert-success rounded-0 mb-4';
+    OREVO.toast(`Enquiry saved: ${res.reference_number}`);
+    f.reset();
+    updateBulkSum();
+  } catch (err) {
+    alertBox.textContent = err.message;
+    alertBox.className = 'alert alert-danger rounded-0 mb-4';
+    OREVO.toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'GET A BULK QUOTE';
+  }
+});
+</script>
+{% endblock %}

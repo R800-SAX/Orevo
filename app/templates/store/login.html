@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Sign In — OREVO{% endblock %}
+
+{% block content %}
+<section class="section-pad">
+  <div class="container" style="max-width:480px;">
+    <div class="surface-card">
+      <div class="eyebrow mb-1">MEMBER ACCESS</div>
+      <h1 class="h3 fw-bold mb-2">SIGN IN TO OREVO</h1>
+      <p class="small text-muted mb-4">Access your orders, tracking timeline, saved addresses, and custom studio updates.</p>
+
+      {% if request.args.get('error') %}
+      <div class="alert alert-danger rounded-0 small">{{ request.args.get('error') }}</div>
+      {% endif %}
+
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Email Address *</label>
+          <input type="email" name="email" required class="form-control orevo-input" placeholder="you@example.com">
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label class="form-label small fw-semibold">Password *</label>
+            <a href="{{ url_for('web.forgot_password_page') }}" class="small text-muted text-decoration-underline">Forgot Password?</a>
+          </div>
+          <input type="password" name="password" required class="form-control orevo-input">
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="rememberChk" name="remember" checked>
+            <label class="form-check-label small" for="rememberChk">Remember me for 14 days</label>
+          </div>
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-orevo w-100 py-3">SIGN IN</button>
+      </form>
+
+      {% if google_oauth_configured %}
+      <div class="my-4 d-flex align-items-center gap-2 text-muted small">
+        <div class="flex-grow-1 border-bottom"></div>
+        <span class="font-mono" style="font-size:11px;">OR</span>
+        <div class="flex-grow-1 border-bottom"></div>
+      </div>
+      <a href="{{ url_for('auth.google_oauth_start') }}" class="btn btn-orevo-outline w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+        <i class="bi bi-google"></i> CONTINUE WITH GOOGLE
+      </a>
+      {% endif %}
+
+      <div class="text-center mt-4 small text-muted">
+        New to OREVO? <a href="{{ url_for('web.register_page') }}" class="text-dark fw-semibold text-decoration-underline">Create an account</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = document.getElementById('loginSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'SIGNING IN...';
+  try {
+    const res = await OREVO.api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: f.email.value.trim(),
+        password: f.password.value,
+        remember: document.getElementById('rememberChk').checked
+      })
+    });
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next) { window.location.href = next; return; }
+    window.location.href = res.user.role === 'admin' ? '/admin/dashboard' : '/account';
+  } catch (err) {
+    OREVO.toast(err.message, true);
+    btn.disabled = false;
+    btn.textContent = 'SIGN IN';
+  }
+});
+</script>
+{% endblock %}

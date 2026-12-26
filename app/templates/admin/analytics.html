@@ -1,0 +1,50 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Sales Analytics — OREVO Admin{% endblock %}
+{% block page_heading %}SALES & PROFIT ANALYTICS{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3"><label class="form-label small fw-semibold">Start Date</label><input type="date" id="anStart" class="form-control orevo-input"></div>
+    <div class="col-md-3"><label class="form-label small fw-semibold">End Date</label><input type="date" id="anEnd" class="form-control orevo-input"></div>
+    <div class="col-md-3"><button onclick="loadAnalytics()" class="btn btn-orevo w-100">APPLY FILTER</button></div>
+    <div class="col-md-3"><button onclick="document.getElementById('anStart').value='';document.getElementById('anEnd').value='';loadAnalytics()" class="btn btn-orevo-outline w-100">RESET</button></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4" id="anSummaryGrid"></div>
+
+<div class="surface-card">
+  <div class="eyebrow mb-1">ACCOUNTING DISCLAIMER</div>
+  <p class="small text-muted mb-0" id="anNote"></p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadAnalytics);
+async function loadAnalytics() {
+  const s = document.getElementById('anStart').value;
+  const e = document.getElementById('anEnd').value;
+  const qs = new URLSearchParams();
+  if (s) qs.set('start_date', s);
+  if (e) qs.set('end_date', e);
+  const res = await OREVO.api('/api/admin/analytics?' + qs.toString());
+  const m = res.summary;
+  const cards = [
+    ['Eligible Sales Revenue', OREVO.formatINR(m.total_revenue)],
+    ['Product Cost (COGS)', OREVO.formatINR(m.cogs)],
+    ['Estimated Gross Profit', OREVO.formatINR(m.gross_profit)],
+    ['Recorded Operating Expenses', OREVO.formatINR(m.total_expenses)],
+    ['Estimated Net Profit', OREVO.formatINR(m.estimated_net_profit)],
+    ['Units Sold', m.products_sold],
+    ['Today Revenue', OREVO.formatINR(m.today_revenue)],
+    ['Monthly Revenue', OREVO.formatINR(m.monthly_revenue)]
+  ];
+  document.getElementById('anSummaryGrid').innerHTML = cards.map(c => `
+    <div class="col-6 col-lg-3"><div class="kpi-card"><div class="eyebrow">${c[0]}</div><div class="kpi-value">${c[1]}</div></div></div>
+  `).join('');
+  document.getElementById('anNote').textContent = m.profit_note;
+}
+</script>
+{% endblock %}

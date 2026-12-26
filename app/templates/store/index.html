@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% from "partials/coming_soon.html" import coming_soon_box %}
+{% block title %}OREVO — NOT MADE TO BLEND IN.{% endblock %}
+
+{% block content %}
+<!-- C. HERO SECTION (Editorial Split Layout) -->
+<section class="hero-section" style="background:linear-gradient(105deg, #1E1D1B 0%, #2A2824 44%, #1A1917 100%);min-height:74vh;">
+  <div class="position-absolute top-0 end-0 bottom-0 hero-feature-wrap" style="overflow:hidden;">
+    <img src="{{ url_for('static', filename='images/hero-model-feature.jpg') }}" alt="OREVO Streetwear Editorial Campaign" class="w-100 h-100" style="object-fit:cover;object-position:center top;">
+    <div class="position-absolute top-0 start-0 bottom-0 end-0" style="background:linear-gradient(90deg, #1E1D1B 0%, rgba(30,29,27,0.72) 22%, rgba(30,29,27,0.08) 55%, rgba(30,29,27,0) 100%);"></div>
+  </div>
+  <div class="container position-relative" style="z-index:2;">
+    <div class="hero-content py-5">
+      <p class="eyebrow text-light mb-3">OREVO ARCHIVE // BEYOND BASIC.</p>
+      <h1 class="hero-title">MORE THAN<br>JUST A TEE.</h1>
+      <p class="hero-subtitle">Wear your identity. Live beyond basic. Redefining everyday streetwear crafted in heavyweight 260 GSM cotton.</p>
+      <div class="d-flex flex-wrap gap-3">
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo-light">SHOP NOW <i class="bi bi-arrow-right ms-1"></i></a>
+        <a href="{{ url_for('web.collections') }}" class="btn btn-orevo-outline text-white border-white">EXPLORE COLLECTION</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- C.2 FOUR COLLECTION EDITORIAL TILES -->
+<section class="py-4 bg-white bg-opacity-50 border-bottom">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-6 col-lg-3">
+        <a href="{{ url_for('web.shop') }}?category=oversized-tees" class="d-block overflow-hidden border" style="border-radius:10px;">
+          <img src="{{ url_for('static', filename='images/col-oversized-star.jpg') }}" alt="Oversized Collection" class="w-100" style="aspect-ratio:4/3;object-fit:cover;">
+        </a>
+      </div>
+      <div class="col-6 col-lg-3">
+        <a href="{{ url_for('web.shop') }}?category=minimal-collection" class="d-block overflow-hidden border" style="border-radius:10px;">
+          <img src="{{ url_for('static', filename='images/col-minimal-star.jpg') }}" alt="Minimal Collection" class="w-100" style="aspect-ratio:4/3;object-fit:cover;">
+        </a>
+      </div>
+      <div class="col-6 col-lg-3">
+        <a href="{{ url_for('web.shop') }}?category=graphic-tees" class="d-block overflow-hidden border" style="border-radius:10px;">
+          <img src="{{ url_for('static', filename='images/col-graphic-orevo.jpg') }}" alt="Graphic Collection" class="w-100" style="aspect-ratio:4/3;object-fit:cover;">
+        </a>
+      </div>
+      <div class="col-6 col-lg-3">
+        <a href="{{ url_for('web.new_arrivals_page') }}" class="d-block overflow-hidden border" style="border-radius:10px;">
+          <img src="{{ url_for('static', filename='images/col-new-arrivals.jpg') }}" alt="New Arrivals" class="w-100" style="aspect-ratio:4/3;object-fit:cover;">
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- C.3 CUSTOMIZE & BULK TWIN PROMOTIONAL CARDS -->
+<section class="py-4 border-bottom">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="d-flex flex-column flex-sm-row align-items-stretch overflow-hidden border h-100" style="background:#0B0B0C;color:#F7F4EE;border-radius:10px;">
+          <div class="p-4 p-md-5 d-flex flex-column justify-content-between flex-grow-1">
+            <div>
+              <div class="eyebrow text-secondary mb-2">CUSTOMIZE YOUR STYLE</div>
+              <h3 class="fw-bold mb-2">CUSTOM T-SHIRT ORDERS</h3>
+              <p class="small text-secondary mb-4">Bring your ideas to life. Get your own design printed on premium OREVO T-shirts.</p>
+            </div>
+            <div>
+              <a href="{{ url_for('web.customize_page') }}" class="btn btn-orevo-light btn-sm px-4">Start Customizing <i class="bi bi-arrow-right ms-1"></i></a>
+            </div>
+          </div>
+          <div class="flex-shrink-0 promo-split-media">
+            <img src="{{ url_for('static', filename='images/promo-custom-tee.jpg') }}" alt="Custom OREVO T-Shirt Orders" class="w-100 h-100" style="object-fit:cover;">
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="d-flex flex-column flex-sm-row align-items-stretch overflow-hidden border h-100" style="background:#E9E0D3;color:#111111;border-radius:10px;">
+          <div class="p-4 p-md-5 d-flex flex-column justify-content-between flex-grow-1">
+            <div>
+              <div class="eyebrow mb-2">TEAMS · EVENTS · COLLEGES</div>
+              <h3 class="fw-bold mb-2">BULK ORDERS</h3>
+              <p class="small text-muted mb-4">From college societies to corporate teams, we make custom merchandise for every occasion.</p>
+            </div>
+            <div>
+              <a href="{{ url_for('web.bulk_orders_page') }}" class="btn btn-orevo btn-sm px-4">Get a Quote <i class="bi bi-arrow-right ms-1"></i></a>
+            </div>
+          </div>
+          <div class="flex-shrink-0 promo-split-media">
+            <img src="{{ url_for('static', filename='images/promo-bulk-rack.jpg') }}" alt="OREVO Bulk T-Shirt Orders" class="w-100 h-100" style="object-fit:cover;">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- C.5 THE FIRST DROP SAMPLE CAPSULE -->
+{% if first_drop_products %}
+<section class="section-pad border-bottom bg-white bg-opacity-50">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <div class="eyebrow mb-1">DEBUT SAMPLE CAPSULE · PROVISIONAL INVENTORY</div>
+        <h2 class="fw-bold mb-1">THE FIRST DROP</h2>
+        <p class="small text-muted mb-0">Sample catalogue products — fabric specifications and stock allocations are provisional until manufacturing is confirmed.</p>
+      </div>
+      <a href="{{ url_for('web.shop') }}?category=the-first-drop" class="eyebrow text-dark border-bottom border-dark pb-1">VIEW CAPSULE</a>
+    </div>
+    <div class="row g-4">
+      {% for p in first_drop_products %}
+      <div class="col-md-6">
+        <div class="product-card" data-product-id="{{ p.id }}">
+          <div class="row g-0 h-100">
+            <div class="col-sm-6">
+              <div class="product-media h-100">
+                <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}">
+                  {% if p.primary_image_url %}
+                    <img src="{{ p.primary_image_url }}" alt="{{ p.name }}" class="js-card-img" onerror="OREVO.handleImgError(this)">
+                  {% else %}
+                    {{ coming_soon_box() }}
+                  {% endif %}
+                </a>
+                <span class="product-badge">SAMPLE CATALOGUE</span>
+                <button class="wishlist-btn" type="button" onclick="OREVO.addToWishlist({{ p.id }})" title="Save to Wishlist">
+                  <i class="bi bi-heart"></i>
+                </button>
+                {% if p.images|length > 1 %}
+                <div class="position-absolute bottom-0 start-0 end-0 p-2 d-flex justify-content-center gap-1" style="background:rgba(247,244,238,0.85);">
+                  {% for img in p.images[:2] %}
+                  <button type="button" class="btn btn-sm rounded-0 border border-dark py-0 px-2 font-mono js-view-toggle {% if loop.first %}bg-dark text-white{% else %}bg-white text-dark{% endif %}" style="font-size:10px;" data-img-src="{{ img.image_url }}">
+                    {{ 'FRONT' if loop.first else 'BACK' }}
+                  </button>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="product-info h-100 justify-content-between">
+                <div>
+                  <div class="eyebrow mb-1">THE FIRST DROP · {{ p.sku }}</div>
+                  <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}" class="product-title d-block fs-6">{{ p.name }}</a>
+                  <div class="product-price fs-5 my-2">₹{{ "{:,.0f}".format(p.effective_price) }}</div>
+                  <p class="small text-muted mb-3">{{ p.description }}</p>
+                  <div class="size-pills">
+                    {% for v in p.variants %}
+                      <button type="button" class="size-pill js-card-size-pill {% if v.stock_quantity <= 0 %}oos{% endif %}" data-size="{{ v.size }}" data-stock="{{ v.stock_quantity }}">{{ v.size }}</button>
+                    {% endfor %}
+                  </div>
+                  <div class="small font-mono text-success mt-2 js-card-stock-label">Total Stock: {{ p.total_stock }} units (Select size)</div>
+                </div>
+                <button type="button" class="btn btn-orevo w-100 mt-3 js-quick-add" data-product-id="{{ p.id }}">
+                  ADD TO CART
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- D. FEATURED CATEGORIES -->
+<section class="section-pad">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <div class="eyebrow mb-1">CURATED SILHOUETTES</div>
+        <h2 class="fw-bold mb-0">FEATURED CATEGORIES</h2>
+      </div>
+      <a href="{{ url_for('web.collections') }}" class="eyebrow text-dark border-bottom border-dark pb-1">VIEW ALL</a>
+    </div>
+    <div class="row g-4">
+      {% for cat in categories %}
+      <div class="col-6 col-lg-3">
+        <a href="{{ url_for('web.shop') }}?category={{ cat.slug }}" class="category-card">
+          {% if cat.image_url %}
+            <img src="{{ cat.image_url }}" alt="{{ cat.name }}" onerror="OREVO.handleImgError(this)">
+          {% else %}
+            {{ coming_soon_box() }}
+          {% endif %}
+          <div class="category-card-caption">
+            <span class="font-display fw-semibold small text-uppercase">{{ cat.name }}</span>
+            <i class="bi bi-arrow-up-right"></i>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- E. BEST SELLERS -->
+<section class="section-pad pt-0">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <div class="eyebrow mb-1">SIGNATURE PIECES</div>
+        <h2 class="fw-bold mb-0">BEST SELLERS</h2>
+      </div>
+      <a href="{{ url_for('web.shop') }}?sort=bestselling" class="eyebrow text-dark border-bottom border-dark pb-1">SHOP ALL</a>
+    </div>
+    <div class="row g-4">
+      {% for p in bestsellers %}
+      <div class="col-6 col-lg-3">
+        <div class="product-card" data-product-id="{{ p.id }}">
+          <div class="product-media">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}">
+              {% if p.primary_image_url %}
+                <img src="{{ p.primary_image_url }}" alt="{{ p.name }}" onerror="OREVO.handleImgError(this)">
+              {% else %}
+                {{ coming_soon_box() }}
+              {% endif %}
+            </a>
+            {% if p.is_bestseller %}<span class="product-badge">BESTSELLER</span>{% endif %}
+            <button class="wishlist-btn" type="button" onclick="OREVO.addToWishlist({{ p.id }})" title="Save to Wishlist">
+              <i class="bi bi-heart"></i>
+            </button>
+          </div>
+          <div class="product-info">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}" class="product-title">{{ p.name }}</a>
+            <div class="product-price">
+              ₹{{ "{:,.0f}".format(p.effective_price) }}
+              {% if p.discount_price and p.discount_price < p.selling_price %}
+                <span class="price-strike">₹{{ "{:,.0f}".format(p.selling_price) }}</span>
+              {% endif %}
+            </div>
+            <div class="size-pills">
+              {% for v in p.variants %}
+                <button type="button" class="size-pill js-card-size-pill {% if v.stock_quantity <= 0 %}oos{% endif %}" data-size="{{ v.size }}">{{ v.size }}</button>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-3 js-quick-add" data-product-id="{{ p.id }}">
+              QUICK ADD
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- F. BRAND STATEMENT -->
+<section class="statement-band">
+  <div class="container">
+    <img src="{{ url_for('static', filename='images/orevo-logo-light.png') }}" alt="OREVO" class="orevo-logo-mark mx-auto mb-3" style="height:22px;opacity:0.88;">
+    <p class="eyebrow text-secondary mb-3">THE OREVO MANIFESTO</p>
+    <h2 class="statement-heading mb-4">YOUR STYLE. YOUR RULES. YOUR OREVO.</h2>
+    <p class="text-secondary mx-auto mb-0" style="max-width: 600px;">
+      Heavyweight 260 GSM brushed cottons, tailored drop shoulders, and limited production batches built to outlast trends.
+    </p>
+  </div>
+</section>
+
+<!-- G. NEW ARRIVALS -->
+<section class="section-pad">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <div class="eyebrow mb-1">LATEST DROP</div>
+        <h2 class="fw-bold mb-0">NEW ARRIVALS</h2>
+      </div>
+      <a href="{{ url_for('web.new_arrivals_page') }}" class="eyebrow text-dark border-bottom border-dark pb-1">EXPLORE NEW</a>
+    </div>
+    <div class="row g-4">
+      {% for p in new_arrivals %}
+      <div class="col-6 col-lg-3">
+        <div class="product-card" data-product-id="{{ p.id }}">
+          <div class="product-media">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}">
+              {% if p.primary_image_url %}
+                <img src="{{ p.primary_image_url }}" alt="{{ p.name }}" onerror="OREVO.handleImgError(this)">
+              {% else %}
+                {{ coming_soon_box() }}
+              {% endif %}
+            </a>
+            <span class="product-badge">NEW DROP</span>
+            <button class="wishlist-btn" type="button" onclick="OREVO.addToWishlist({{ p.id }})" title="Save to Wishlist">
+              <i class="bi bi-heart"></i>
+            </button>
+          </div>
+          <div class="product-info">
+            <a href="{{ url_for('web.product_detail_slug', slug=p.slug) }}" class="product-title">{{ p.name }}</a>
+            <div class="product-price">
+              ₹{{ "{:,.0f}".format(p.effective_price) }}
+              {% if p.discount_price and p.discount_price < p.selling_price %}
+                <span class="price-strike">₹{{ "{:,.0f}".format(p.selling_price) }}</span>
+              {% endif %}
+            </div>
+            <div class="size-pills">
+              {% for v in p.variants %}
+                <button type="button" class="size-pill js-card-size-pill {% if v.stock_quantity <= 0 %}oos{% endif %}" data-size="{{ v.size }}">{{ v.size }}</button>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-3 js-quick-add" data-product-id="{{ p.id }}">
+              QUICK ADD
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- H. PROMOTIONAL BANNER -->
+<section class="promo-section py-5">
+  <div class="container py-3">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-6">
+        <img src="{{ url_for('static', filename='images/lifestyle-street-cafe.jpg') }}" alt="OREVO Streetwear Lifestyle Campaign" class="img-fluid border">
+      </div>
+      <div class="col-lg-6 ps-lg-5">
+        <p class="eyebrow mb-2">LIMITED ARCHIVE RUN</p>
+        <h2 class="display-5 fw-bold mb-3">THE STREET DOESN'T FOLLOW RULES.</h2>
+        <p class="text-muted mb-4">
+          Use code <span class="font-mono fw-semibold text-dark">OREVO10</span> at checkout for 10% off orders above ₹1,499. Complimentary express shipping across India above ₹1,999.
+        </p>
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">SHOP LIMITED DROP</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- I. INSTAGRAM SECTION -->
+<section class="section-pad">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <div class="eyebrow mb-1">@OREVO.STREETWEAR</div>
+        <h2 class="fw-bold mb-0">FOLLOW THE OREVO MOVEMENT</h2>
+      </div>
+      <a href="https://instagram.com" target="_blank" rel="noopener" class="eyebrow text-dark border-bottom border-dark pb-1">INSTAGRAM</a>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lookbook-charcoal-front.jpg') }}" alt="OREVO Washed Charcoal Lookbook"></div></div>
+      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lookbook-cream-back.jpg') }}" alt="OREVO Vintage Cream Lookbook"></div></div>
+      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lifestyle-street-cafe.jpg') }}" alt="OREVO Street Lifestyle"></div></div>
+      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/hero-editorial-campaign.jpg') }}" alt="OREVO Urban Editorial"></div></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

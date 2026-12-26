@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Track Order & Custom Requests — OREVO{% endblock %}
+
+{% block content %}
+<section class="section-pad">
+  <div class="container" style="max-width:740px;">
+    <div class="surface-card">
+      <div class="eyebrow mb-1">REAL-TIME STATUS</div>
+      <h1 class="h3 fw-bold mb-4">TRACK YOUR ORDER OR CUSTOM REQUEST</h1>
+
+      <div class="btn-group w-100 mb-4" role="group">
+        <button type="button" id="trkStoreTab" onclick="switchTrackMode('store')" class="btn btn-orevo">STORE ORDER</button>
+        <button type="button" id="trkCustomTab" onclick="switchTrackMode('custom')" class="btn btn-orevo-outline">CUSTOM / BULK REQUEST</button>
+      </div>
+
+      <!-- Storefront Order Form -->
+      <form id="trackOrderForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Order ID *</label>
+          <input type="text" name="order_number" required placeholder="ORV-2026..." class="form-control orevo-input font-mono text-uppercase">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Email *</label>
+          <input type="email" name="email" required class="form-control orevo-input">
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-orevo w-100">TRACK STORE ORDER</button>
+        </div>
+      </form>
+
+      <!-- Custom / Bulk Enquiry Form -->
+      <form id="trackEnquiryForm" class="row g-3 d-none">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Reference ID *</label>
+          <input type="text" name="reference_number" id="customRefInput" required placeholder="ORV-CUST-... or ORV-BULK-..." class="form-control orevo-input font-mono text-uppercase">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Registered Email or Phone *</label>
+          <input type="text" name="contact" required placeholder="email@example.com or +91..." class="form-control orevo-input">
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-orevo w-100">TRACK CUSTOM REQUEST</button>
+        </div>
+      </form>
+
+      <div id="trackResult" class="mt-4"></div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchTrackMode(mode) {
+  const isCustom = mode === 'custom';
+  document.getElementById('trackOrderForm').classList.toggle('d-none', isCustom);
+  document.getElementById('trackEnquiryForm').classList.toggle('d-none', !isCustom);
+  document.getElementById('trkStoreTab').className = !isCustom ? 'btn btn-orevo' : 'btn btn-orevo-outline';
+  document.getElementById('trkCustomTab').className = isCustom ? 'btn btn-orevo' : 'btn btn-orevo-outline';
+  document.getElementById('trackResult').innerHTML = '';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const ref = new URLSearchParams(window.location.search).get('ref');
+  if (ref) {
+    switchTrackMode('custom');
+    document.getElementById('customRefInput').value = ref;
+  }
+});
+
+document.getElementById('trackOrderForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const out = document.getElementById('trackResult');
+  try {
+    const res = await OREVO.api('/api/orders/track', {
+      method: 'POST',
+      body: JSON.stringify({ order_number: f.order_number.value, email: f.email.value })
+    });
+    const o = res.order;
+    out.innerHTML = `
+      <div class="p-3 border bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="font-mono fw-bold">${o.order_number}</span>
+          <span class="badge bg-dark rounded-0 text-uppercase">${o.order_status_label || o.order_status}</span>
+        </div>
+        <div class="small text-muted mb-2">Payment: ${o.payment_method} (${o.payment_status.toUpperCase()}) · Total: <strong class="font-mono text-dark">${OREVO.formatINR(o.total_amount)}</strong></div>
+        ${o.estimated_delivery ? `<div class="small text-muted mb-2">Estimated Delivery: <strong class="text-dark">${o.estimated_delivery}</strong></div>` : ''}
+        <div class="small border-top pt-2">
+          ${o.items.map(i => `<div>${i.product_name} (${i.size}${i.color ? ' · ' + i.color : ''} × ${i.quantity})${i.customization_details ? ` — <span class="text-muted">${i.customization_details}</span>` : ''}</div>`).join('')}
+        </div>
+      </div>`;
+  } catch (err) {
+    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${err.message}</div>`;
+  }
+});
+
+document.getElementById('trackEnquiryForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const out = document.getElementById('trackResult');
+  try {
+    const res = await OREVO.api('/api/enquiries/status', {
+      method: 'POST',
+      body: JSON.stringify({ reference_number: f.reference_number.value, contact: f.contact.value })
+    });
+    const enq = res.enquiry;
+    const ms = res.milestones || [];
+    const previewsHtml = (enq.front_preview_url || enq.back_preview_url) ? `
+      <div class="row g-2 my-3">
+        ${enq.front_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${enq.front_preview_url}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">FRONT</div></div></div>` : ''}
+        ${enq.back_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${enq.back_preview_url}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">BACK</div></div></div>` : ''}
+      </div>` : '';
+
+    out.innerHTML = `
+      <div class="p-4 border bg-white">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <div>
+            <div class="eyebrow">REFERENCE ID</div>
+            <div class="font-mono fw-bold">${enq.reference_number}</div>
+          </div>
+          <span class="badge bg-dark rounded-0 text-uppercase">${enq.status}</span>
+        </div>
+        <div class="small text-muted mb-3">
+          ${res.type === 'custom'
+            ? `${enq.tshirt_type} · ${enq.tshirt_color} · Size ${enq.size} × ${enq.quantity} (${enq.print_placement})`
+            : `${enq.organization_name} · ${enq.tshirt_type} × ${enq.total_quantity}`}
+        </div>
+        ${enq.estimated_quotation !== null ? `<div class="p-2 bg-light border small mb-3"><strong>Estimated Quotation:</strong> <span class="font-mono fw-bold">${OREVO.formatINR(enq.estimated_quotation)}</span>${enq.quotation_notes ? `<div class="text-muted mt-1">${enq.quotation_notes}</div>` : ''}</div>` : ''}
+        ${previewsHtml}
+        <div class="eyebrow text-dark mt-3 mb-2">PROGRESS TIMELINE</div>
+        <div class="d-grid gap-2">
+          ${ms.map(m => `
+            <div class="d-flex justify-content-between align-items-center p-2 border ${m.state==='done'?'bg-light':''}">
+              <div>
+                <div class="small fw-semibold">${m.label}</div>
+                <div class="small text-muted">${m.detail}</div>
+              </div>
+              <span class="badge rounded-0 ${m.state==='done'?'bg-success':(m.state==='active'?'bg-dark':(m.state==='rejected'?'bg-danger':'bg-secondary'))}">${m.state.toUpperCase()}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  } catch (err) {
+    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${err.message}</div>`;
+  }
+});
+</script>
+{% endblock %}

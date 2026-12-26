@@ -1,0 +1,115 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}OREVO Business Records — Admin{% endblock %}
+{% block page_heading %}OREVO BUSINESS RECORDS{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- GOOGLE SHEETS CONNECTION -->
+  <div class="col-lg-6">
+    <div class="surface-card h-100">
+      <div class="eyebrow mb-1">LIVE CLOUD MIRROR</div>
+      <h4 class="fw-bold mb-3">GOOGLE SHEETS CONNECTION</h4>
+      <div id="brSheetsInfo" class="small mb-4">Loading status...</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button onclick="manualSync()" class="btn btn-orevo btn-sm">MANUAL SYNC</button>
+        <button onclick="retrySync()" class="btn btn-orevo-outline btn-sm">RETRY FAILED SYNC</button>
+        <button onclick="testConn()" class="btn btn-orevo-outline btn-sm">TEST CONNECTION</button>
+        <a id="openSheetBtn" href="#" target="_blank" class="btn btn-outline-dark btn-sm rounded-0 disabled">OPEN GOOGLE SPREADSHEET</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXCEL EXPORT CENTER -->
+  <div class="col-lg-6">
+    <div class="surface-card h-100">
+      <div class="eyebrow mb-1">PORTABLE WORKBOOKS</div>
+      <h4 class="fw-bold mb-3">EXCEL EXPORT CENTER</h4>
+      <div class="row g-2 mb-3">
+        <div class="col-6"><label class="form-label small">From</label><input type="date" id="brStart" class="form-control orevo-input"></div>
+        <div class="col-6"><label class="form-label small">To</label><input type="date" id="brEnd" class="form-control orevo-input"></div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button onclick="dlExcel('orders')" class="btn btn-orevo-outline btn-sm">Export Orders</button>
+        <button onclick="dlExcel('customers')" class="btn btn-orevo-outline btn-sm">Export Customers</button>
+        <button onclick="dlExcel('products')" class="btn btn-orevo-outline btn-sm">Export Products</button>
+        <button onclick="dlExcel('payments')" class="btn btn-orevo-outline btn-sm">Export Payments</button>
+        <button onclick="dlExcel('expenses')" class="btn btn-orevo-outline btn-sm">Export Expenses</button>
+        <button onclick="dlExcel('complete')" class="btn btn-orevo btn-sm">Export Complete Report</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BUSINESS ANALYTICS -->
+<div class="surface-card">
+  <div class="eyebrow mb-1">MYSQL PRIMARY LEDGER</div>
+  <h4 class="fw-bold mb-3">LIVE BUSINESS ANALYTICS</h4>
+  <div class="row g-3" id="brAnalyticsGrid"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadRecords);
+
+async function loadRecords() {
+  const [dash, sh] = await Promise.all([
+    OREVO.api('/api/admin/dashboard'),
+    OREVO.api('/api/admin/sheets/status')
+  ]);
+  const s = sh.sheets;
+  document.getElementById('brSheetsInfo').innerHTML = `
+    <div class="row g-2">
+      <div class="col-6"><strong>Spreadsheet:</strong> ${s.spreadsheet_name}</div>
+      <div class="col-6"><strong>Status:</strong> <span class="badge ${s.configured?'bg-success':'bg-warning text-dark'} rounded-0">${s.configured?'CONFIGURED':'NOT CONFIGURED'}</span></div>
+      <div class="col-6"><strong>Last Sync:</strong> <span class="font-mono">${s.last_sync_at || 'Never'}</span></div>
+      <div class="col-3"><strong>Pending:</strong> <span class="font-mono">${s.pending_count}</span></div>
+      <div class="col-3"><strong>Failed:</strong> <span class="font-mono text-danger">${s.failed_count}</span></div>
+    </div>`;
+  const openBtn = document.getElementById('openSheetBtn');
+  if (s.spreadsheet_url) { openBtn.href = s.spreadsheet_url; openBtn.classList.remove('disabled'); }
+
+  const k = dash.kpis;
+  const items = [
+    ['Revenue', OREVO.formatINR(k.total_revenue)],
+    ['Expenses', OREVO.formatINR(k.total_expenses)],
+    ['Gross Profit', OREVO.formatINR(k.gross_profit)],
+    ['Est. Net Profit', OREVO.formatINR(k.estimated_net_profit)],
+    ['Total Orders', k.total_orders],
+    ['Products Sold', k.products_sold],
+    ['Active Products', k.total_products],
+    ['Low Stock SKUs', k.low_stock_products]
+  ];
+  document.getElementById('brAnalyticsGrid').innerHTML = items.map(i => `
+    <div class="col-6 col-md-3"><div class="p-3 border bg-white"><div class="eyebrow">${i[0]}</div><div class="fs-5 fw-bold font-mono">${i[1]}</div></div></div>
+  `).join('');
+}
+
+async function manualSync() {
+  try {
+    const res = await OREVO.api('/api/admin/sheets/sync', { method: 'POST' });
+    OREVO.toast(res.message);
+    loadRecords();
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+async function retrySync() {
+  const res = await OREVO.api('/api/admin/sheets/retry', { method: 'POST' });
+  OREVO.toast(res.message);
+  loadRecords();
+}
+async function testConn() {
+  try {
+    const res = await OREVO.api('/api/admin/sheets/test', { method: 'POST' });
+    OREVO.toast(res.message);
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+function dlExcel(type) {
+  const s = document.getElementById('brStart').value;
+  const e = document.getElementById('brEnd').value;
+  const qs = new URLSearchParams();
+  if (s) qs.set('start_date', s);
+  if (e) qs.set('end_date', e);
+  window.location.href = `/api/admin/exports/${type}?` + qs.toString();
+}
+</script>
+{% endblock %}

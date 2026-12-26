@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Verify Email — OREVO{% endblock %}
+
+{% block content %}
+<section class="section-pad">
+  <div class="container" style="max-width:480px;">
+    <div class="surface-card">
+      <div class="eyebrow mb-1">ACCOUNT SECURITY</div>
+      <h1 class="h3 fw-bold mb-2">VERIFY YOUR EMAIL</h1>
+      <p class="small text-muted mb-4">Confirm your email address to secure your OREVO account and automatically link any previous guest orders placed with this email.</p>
+
+      <div id="verifyStatusBox" class="d-none mb-3"></div>
+
+      <form id="verifyOtpForm">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Registered Email *</label>
+          <input type="email" id="verifyEmailInput" required class="form-control orevo-input" value="{{ current_user.pending_email or current_user.email if current_user.is_authenticated else '' }}">
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold">6-Digit Verification OTP *</label>
+          <input type="text" id="verifyOtpInput" required maxlength="6" pattern="[0-9]{6}" placeholder="e.g. 482910" class="form-control orevo-input font-mono text-center fs-5" style="letter-spacing:4px;">
+        </div>
+        <button type="submit" class="btn btn-orevo w-100 py-3">VERIFY EMAIL</button>
+      </form>
+
+      <div class="d-flex justify-content-between align-items-center mt-4 small">
+        <button type="button" onclick="resendCode()" class="btn btn-link text-dark p-0 small text-decoration-underline">Resend verification code</button>
+        <a href="{{ url_for('web.account_page' if current_user.is_authenticated else 'web.login_page') }}" class="text-dark fw-semibold text-decoration-underline">
+          {{ 'Go to My Account' if current_user.is_authenticated else 'Sign In' }}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const urlToken = {{ token|tojson }};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (urlToken) {
+    const box = document.getElementById('verifyStatusBox');
+    box.className = 'alert alert-dark rounded-0 small';
+    box.textContent = 'Verifying your email link...';
+    try {
+      const res = await OREVO.api('/api/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ token: urlToken })
+      });
+      box.className = 'alert alert-success rounded-0 small';
+      box.textContent = res.message;
+      OREVO.toast(res.message);
+    } catch (err) {
+      box.className = 'alert alert-danger rounded-0 small';
+      box.textContent = err.message;
+    }
+  }
+});
+
+document.getElementById('verifyOtpForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const box = document.getElementById('verifyStatusBox');
+  try {
+    const res = await OREVO.api('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: document.getElementById('verifyEmailInput').value.trim(),
+        otp: document.getElementById('verifyOtpInput').value.trim()
+      })
+    });
+    box.className = 'alert alert-success rounded-0 small';
+    box.textContent = res.message;
+    OREVO.toast(res.message);
+  } catch (err) {
+    box.className = 'alert alert-danger rounded-0 small';
+    box.textContent = err.message;
+  }
+});
+
+async function resendCode() {
+  try {
+    const res = await OREVO.api('/api/auth/resend-verification', {
+      method: 'POST',
+      body: JSON.stringify({ email: document.getElementById('verifyEmailInput').value.trim() })
+    });
+    OREVO.toast(res.message, !res.sent);
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Shopping Bag — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="eyebrow mb-1">YOUR SELECTION</div>
+    <h1 class="fw-bold mb-4">SHOPPING BAG</h1>
+
+    <div class="row g-5">
+      <div class="col-lg-8">
+        <div id="fullCartContainer" class="surface-card">Loading bag...</div>
+      </div>
+      <div class="col-lg-4">
+        <div class="surface-card">
+          <div class="eyebrow text-dark mb-3">PROMO CODE</div>
+          <div class="input-group mb-4">
+            <input type="text" id="cartCouponInput" placeholder="e.g. OREVO10" class="form-control orevo-input text-uppercase font-mono">
+            <button type="button" onclick="applyCartCoupon()" class="btn btn-orevo">APPLY</button>
+          </div>
+          <div id="fullCartTotals"></div>
+          <a href="{{ url_for('web.checkout_page') }}" id="proceedCheckoutBtn" class="btn btn-orevo w-100 mt-3">PROCEED TO CHECKOUT</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.onCartUpdated = loadFullCart;
+document.addEventListener('DOMContentLoaded', loadFullCart);
+
+async function loadFullCart() {
+  const data = await OREVO.api('/api/cart');
+  const cart = data.cart;
+  const container = document.getElementById('fullCartContainer');
+  const totals = document.getElementById('fullCartTotals');
+  const btn = document.getElementById('proceedCheckoutBtn');
+
+  if (!cart.items.length) {
+    container.innerHTML = `<div class="text-center py-5">
+      <p class="eyebrow mb-2">YOUR SHOPPING BAG IS EMPTY</p>
+      <a href="/shop" class="btn btn-orevo mt-2">EXPLORE SHOP</a>
+    </div>`;
+    totals.innerHTML = '';
+    btn.classList.add('disabled');
+    return;
+  }
+
+  btn.classList.remove('disabled');
+  if (cart.coupon_code) document.getElementById('cartCouponInput').value = cart.coupon_code;
+
+  container.innerHTML = cart.items.map(item => `
+    <div class="d-flex gap-3 py-3 border-bottom align-items-center">
+      <div style="width:90px;height:112px;flex-shrink:0;border:1px solid var(--orevo-border);overflow:hidden;">
+        ${OREVO.mediaHTML(item.image_url, item.product_name, 'w-100 h-100', 'object-fit:cover;', true)}
+      </div>
+      <div class="flex-grow-1">
+        <a href="/product/${item.product_slug}" class="fw-bold d-block">${item.product_name}</a>
+        <div class="small text-muted font-mono">SKU: ${item.sku} · SIZE: ${item.size}</div>
+        <div class="font-mono mt-1">${OREVO.formatINR(item.unit_price)}</div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-dark btn-sm rounded-0" onclick="OREVO.updateQty(${item.id}, ${item.quantity - 1})">-</button>
+        <span class="font-mono px-2">${item.quantity}</span>
+        <button class="btn btn-outline-dark btn-sm rounded-0" onclick="OREVO.updateQty(${item.id}, ${item.quantity + 1})">+</button>
+      </div>
+      <div class="text-end" style="min-width:100px;">
+        <div class="fw-bold font-mono">${OREVO.formatINR(item.line_total)}</div>
+        <button class="btn btn-link text-danger p-0 small" onclick="OREVO.removeItem(${item.id})">Remove</button>
+      </div>
+    </div>
+  `).join('');
+
+  totals.innerHTML = `
+    <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><span class="font-mono">${OREVO.formatINR(cart.subtotal)}</span></div>
+    ${cart.discount_amount > 0 ? `<div class="d-flex justify-content-between text-success mb-2"><span>Coupon (${cart.coupon_code})</span><span class="font-mono">-${OREVO.formatINR(cart.discount_amount)}</span></div>` : ''}
+    <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span class="font-mono">${cart.shipping_charges === 0 ? 'FREE' : OREVO.formatINR(cart.shipping_charges)}</span></div>
+    <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-3 mt-2"><span>Total</span><span class="font-mono">${OREVO.formatINR(cart.total_amount)}</span></div>
+  `;
+}
+
+async function applyCartCoupon() {
+  const code = document.getElementById('cartCouponInput').value.trim();
+  try {
+    const res = await OREVO.api('/api/coupons/apply', { method: 'POST', body: JSON.stringify({ code }) });
+    OREVO.toast(res.message);
+    await loadFullCart();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Order Confirmed {{ order.order_number }} — OREVO{% endblock %}
+
+{% block content %}
+<section class="section-pad">
+  <div class="container" style="max-width:780px;">
+    <div class="surface-card">
+      <div class="eyebrow text-success mb-2">ORDER RECEIVED</div>
+      <h1 class="fw-bold mb-2">THANK YOU, {{ order.full_name|upper }}.</h1>
+      <p class="text-muted mb-4">Your OREVO order has been recorded and synced to our fulfillment desk.</p>
+
+      <div class="row g-3 p-3 bg-light border mb-4">
+        <div class="col-md-3">
+          <div class="eyebrow">ORDER ID</div>
+          <div class="font-mono fw-bold">{{ order.order_number }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="eyebrow">PAYMENT</div>
+          <div id="orderPaymentBadge" class="font-mono fw-semibold">{{ order.payment_method }} · {{ order.payment_status|upper }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="eyebrow">ORDER STATUS</div>
+          <div class="font-mono fw-semibold">{{ order.order_status|upper }}</div>
+        </div>
+        <div class="col-md-3">
+          <div class="eyebrow">TOTAL</div>
+          <div class="font-mono fw-bold">₹{{ "{:,.2f}".format(order.total_amount) }}</div>
+        </div>
+      </div>
+
+      {% if order.payment_method == 'RAZORPAY' and order.payment_status != 'paid' and razorpay_status and razorpay_status.payment_link %}
+      {% set latest_pay = order.payments[-1] if order.payments else None %}
+      <div class="border p-4 mb-4" style="background:#f8f5ef;">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <div class="eyebrow text-dark mb-0">COMPLETE YOUR RAZORPAY PAYMENT</div>
+          <span class="badge bg-dark rounded-0 font-mono" style="font-size:10px;">AMOUNT DUE: ₹{{ "{:,.2f}".format(order.total_amount) }}</span>
+        </div>
+        <p class="small text-muted mb-3">
+          Click below to pay <strong>₹{{ "{:,.2f}".format(order.total_amount) }}</strong> on OREVO's official Razorpay checkout page, then enter your Razorpay Payment ID or UPI UTR reference below for order confirmation.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <a href="{{ razorpay_status.payment_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-orevo">
+            PAY ₹{{ "{:,.2f}".format(order.total_amount) }} VIA RAZORPAY ↗
+          </a>
+          <span class="small text-muted align-self-center font-mono">{{ razorpay_status.payment_link }}</span>
+        </div>
+        <form id="paymentRefForm" class="border-top pt-3 mt-2">
+          <label class="form-label small fw-semibold mb-1">Submit Payment ID / UPI Reference (After Paying)</label>
+          <div class="input-group">
+            <input
+              type="text"
+              id="paymentRefInput"
+              required
+              minlength="4"
+              maxlength="100"
+              value="{{ latest_pay.razorpay_payment_id if latest_pay and latest_pay.razorpay_payment_id else '' }}"
+              placeholder="e.g. pay_Q1abc... or 12-digit UPI UTR"
+              class="form-control orevo-input font-mono"
+            >
+            <button type="submit" id="submitRefBtn" class="btn btn-orevo-outline">SUBMIT REFERENCE</button>
+          </div>
+          <div id="refStatusMsg" class="small mt-2 {% if not (latest_pay and latest_pay.razorpay_payment_id) %}d-none{% else %}text-muted{% endif %}">
+            {% if latest_pay and latest_pay.razorpay_payment_id %}
+              Reference <strong class="font-mono">{{ latest_pay.razorpay_payment_id }}</strong> recorded — awaiting admin payment verification.
+            {% endif %}
+          </div>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="eyebrow text-dark mb-2">ITEMS ORDERED</div>
+      <div class="mb-4">
+        {% for item in order.items %}
+        <div class="d-flex justify-content-between py-2 border-bottom small">
+          <div>
+            <strong>{{ item.product_name }}</strong>
+            <span class="text-muted font-mono">({{ item.size }}{% if item.color %} · {{ item.color }}{% endif %} × {{ item.quantity }})</span>
+            {% if item.customization_details %}
+              <div class="text-muted" style="font-size:12px;">Customization: {{ item.customization_details }}</div>
+            {% endif %}
+          </div>
+          <div class="font-mono">₹{{ "{:,.2f}".format(item.line_total) }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="small text-muted mb-4">
+        <div><strong>Shipping To:</strong> {{ order.shipping_address }}, {{ order.city }}, {{ order.state }} - {{ order.pin_code }} · {{ order.phone }}</div>
+        {% if order.estimated_delivery %}
+        <div class="mt-1"><strong>Estimated Delivery:</strong> {{ order.estimated_delivery }}</div>
+        {% endif %}
+        {% set latest_pay_rec = order.payments[-1] if order.payments else None %}
+        {% if latest_pay_rec and latest_pay_rec.razorpay_payment_id %}
+        <div class="mt-1"><strong>Razorpay Payment ID:</strong> <span class="font-mono text-dark">{{ latest_pay_rec.razorpay_payment_id }}</span></div>
+        {% endif %}
+      </div>
+
+      <div class="d-flex flex-wrap gap-3">
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">CONTINUE SHOPPING</a>
+        <a href="{{ url_for('web.track_order_page') }}" class="btn btn-orevo-outline">TRACK ORDER</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const refForm = document.getElementById('paymentRefForm');
+if (refForm) {
+  refForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('paymentRefInput');
+    const btn = document.getElementById('submitRefBtn');
+    const msg = document.getElementById('refStatusMsg');
+    const refVal = (input.value || '').trim();
+    if (refVal.length < 4) {
+      OREVO.toast('Please enter a valid Payment ID or UPI UTR reference.', true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'SAVING...';
+    try {
+      const res = await OREVO.api('/api/payments/submit-reference', {
+        method: 'POST',
+        body: JSON.stringify({
+          order_number: '{{ order.order_number }}',
+          payment_reference: refVal
+        })
+      });
+      OREVO.toast(res.message);
+      msg.className = 'small mt-2 text-success fw-semibold';
+      msg.textContent = `Reference ${refVal} saved. Payment status remains PENDING until verified by OREVO.`;
+    } catch (err) {
+      OREVO.toast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'SUBMIT REFERENCE';
+    }
+  });
+}
+</script>
+{% endblock %}

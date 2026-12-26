@@ -1,0 +1,140 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}{{ 'Edit Product' if product else 'Add Product' }} — OREVO Admin{% endblock %}
+{% block page_heading %}{{ 'EDIT PRODUCT' if product else 'ADD NEW PRODUCT' }}{% endblock %}
+
+{% block content %}
+<form id="productForm" class="surface-card" enctype="multipart/form-data">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Product Name *</label>
+      <input type="text" name="name" required class="form-control orevo-input" value="{{ product.name if product else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">SKU *</label>
+      <input type="text" name="sku" required class="form-control orevo-input font-mono text-uppercase" value="{{ product.sku if product else '' }}" {% if product %}readonly{% endif %}>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Category *</label>
+      <select name="category_id" required class="form-select orevo-select">
+        {% for c in categories %}
+          <option value="{{ c.id }}" {% if product and product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Cost Price (INR) *</label>
+      <input type="number" step="0.01" name="cost_price" required class="form-control orevo-input font-mono" value="{{ product.cost_price if product else '0' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Selling Price (INR) *</label>
+      <input type="number" step="0.01" name="selling_price" required class="form-control orevo-input font-mono" value="{{ product.selling_price if product else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Discount Price (INR)</label>
+      <input type="number" step="0.01" name="discount_price" class="form-control orevo-input font-mono" value="{{ product.discount_price if product and product.discount_price is not none else '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select orevo-select">
+        <option value="active" {% if not product or product.status=='active' %}selected{% endif %}>Active</option>
+        <option value="draft" {% if product and product.status=='draft' %}selected{% endif %}>Draft</option>
+        <option value="archived" {% if product and product.status=='archived' %}selected{% endif %}>Archived</option>
+      </select>
+    </div>
+
+    <div class="col-12">
+      <label class="form-label small fw-semibold">Description *</label>
+      <textarea name="description" rows="4" required class="form-control orevo-textarea">{{ product.description if product else '' }}</textarea>
+    </div>
+    <div class="col-12">
+      <label class="form-label small fw-semibold">Fabric & Fit Details</label>
+      <input type="text" name="fabric_details" placeholder="e.g. 100% Combed Cotton · 260 GSM · Drop Shoulder" class="form-control orevo-input" value="{{ product.fabric_details if product and product.fabric_details else '' }}">
+    </div>
+
+    <div class="col-12">
+      <div class="eyebrow text-dark mb-2">SIZE-WISE INVENTORY (S / M / L / XL / XXL)</div>
+      <div class="row g-2">
+        {% set vmap = {} %}
+        {% if product %}
+          {% for v in product.variants %}{% set _ = vmap.update({v.size: v.stock_quantity}) %}{% endfor %}
+        {% endif %}
+        {% for sz in ['S', 'M', 'L', 'XL', 'XXL'] %}
+        <div class="col-6 col-md-2">
+          <label class="form-label small font-mono">{{ sz }}</label>
+          <input type="number" min="0" class="form-control orevo-input font-mono js-size-stock" data-size="{{ sz }}" value="{{ vmap.get(sz, 10) }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Upload Product Images (Multiple)</label>
+      <input type="file" name="images" multiple accept=".png,.jpg,.jpeg,.webp" class="form-control orevo-input">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Flags</label>
+      <div class="d-flex gap-4 pt-2">
+        <label class="small"><input type="checkbox" name="is_featured" {% if product and product.is_featured %}checked{% endif %}> Featured</label>
+        <label class="small"><input type="checkbox" name="is_bestseller" {% if product and product.is_bestseller %}checked{% endif %}> Bestseller</label>
+        <label class="small"><input type="checkbox" name="is_new_arrival" {% if not product or product.is_new_arrival %}checked{% endif %}> New Arrival</label>
+      </div>
+    </div>
+
+    {% if product and product.images %}
+    <div class="col-12">
+      <div class="eyebrow text-dark mb-2">EXISTING IMAGES</div>
+      <div class="d-flex flex-wrap gap-3">
+        {% for img in product.images %}
+        <div class="border p-1 bg-white text-center">
+          <img src="{{ img.image_url }}" style="width:90px;height:110px;object-fit:cover;">
+          <button type="button" onclick="removeProdImg({{ product.id }}, {{ img.id }}, this)" class="btn btn-link text-danger d-block w-100 p-0 small">Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="d-flex gap-3 mt-4">
+    <button type="submit" class="btn btn-orevo">{{ 'UPDATE PRODUCT' if product else 'CREATE PRODUCT' }}</button>
+    <a href="{{ url_for('web.admin_products') }}" class="btn btn-orevo-outline">CANCEL</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const editId = {{ product.id if product else 'null' }};
+
+async function removeProdImg(pid, imgId, btn) {
+  await OREVO.api(`/api/admin/products/${pid}/images/${imgId}`, { method: 'DELETE' });
+  btn.closest('.border').remove();
+  OREVO.toast('Image removed.');
+}
+
+document.getElementById('productForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const fd = new FormData(f);
+  const variants = {};
+  document.querySelectorAll('.js-size-stock').forEach(inp => {
+    variants[inp.dataset.size] = Number(inp.value || 0);
+  });
+  fd.set('variants_json', JSON.stringify(variants));
+  fd.set('is_featured', f.is_featured.checked ? 'true' : 'false');
+  fd.set('is_bestseller', f.is_bestseller.checked ? 'true' : 'false');
+  fd.set('is_new_arrival', f.is_new_arrival.checked ? 'true' : 'false');
+
+  try {
+    const url = editId ? `/api/admin/products/${editId}` : '/api/admin/products';
+    const method = editId ? 'PUT' : 'POST';
+    const res = await OREVO.api(url, { method, body: fd });
+    OREVO.toast(res.message);
+    setTimeout(() => { window.location.href = '/admin/products'; }, 700);
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+});
+</script>
+{% endblock %}

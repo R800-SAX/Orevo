@@ -1,0 +1,236 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Custom Design Requests — OREVO Admin{% endblock %}
+{% block page_heading %}CUSTOM DESIGN REQUESTS &amp; BULK ENQUIRIES{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div class="btn-group" role="group">
+    <button id="tabCustomBtn" onclick="switchEnquiryTab('custom')" class="btn btn-orevo">CUSTOM DESIGN REQUESTS <span id="badgeNewCustom" class="badge bg-light text-dark ms-1">0</span></button>
+    <button id="tabBulkBtn" onclick="switchEnquiryTab('bulk')" class="btn btn-orevo-outline">BULK ENQUIRIES <span id="badgeNewBulk" class="badge bg-dark text-white ms-1">0</span></button>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2">
+    <input type="text" id="cbSearch" placeholder="Search ref #, name, org, email..." class="form-control orevo-input" style="width:240px;">
+    <select id="cbStatusFilter" class="form-select orevo-select" style="width:190px;">
+      <option value="">All Statuses</option>
+      <option value="Pending">Pending</option>
+      <option value="New">New</option>
+      <option value="Under Review">Under Review</option>
+      <option value="Quotation Sent">Quotation Sent</option>
+      <option value="Approved">Approved</option>
+      <option value="Rejected">Rejected</option>
+      <option value="In Production">In Production</option>
+      <option value="Completed">Completed</option>
+    </select>
+  </div>
+</div>
+
+<!-- Custom Design Requests Panel -->
+<div id="customPanel" class="surface-card p-0">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark">
+        <tr><th>Ref ID</th><th>Customer</th><th>Specs</th><th>Previews</th><th>Artwork Files</th><th>Status &amp; Quote</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="customOrdersBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Bulk Enquiries Panel -->
+<div id="bulkPanel" class="surface-card p-0 d-none">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark">
+        <tr><th>Ref ID</th><th>Organization &amp; Contact</th><th>Bulk Specs</th><th>Design File</th><th>Status &amp; Quote</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="bulkOrdersBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Manage / Quotation Modal -->
+<div class="modal fade" id="enquiryModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content rounded-0">
+      <div class="modal-header bg-dark text-white rounded-0">
+        <h5 class="modal-title font-display" id="modalTitle">Manage Request</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="modalDetailsBox" class="p-3 bg-light border small mb-3"></div>
+        <div id="modalPreviewGallery" class="row g-2 mb-3 d-none"></div>
+        <form id="enquiryUpdateForm" class="row g-3">
+          <input type="hidden" id="editKind">
+          <input type="hidden" id="editId">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Status</label>
+            <select id="editStatus" class="form-select orevo-select">
+              <option value="Pending">Pending</option>
+              <option value="New">New</option>
+              <option value="Under Review">Under Review</option>
+              <option value="Quotation Sent">Quotation Sent</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+              <option value="In Production">In Production</option>
+              <option value="Completed">Completed</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Estimated Quotation (₹)</label>
+            <input type="number" step="0.01" id="editQuotation" placeholder="e.g. 1499.00" class="form-control orevo-input font-mono">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Quotation Notes (Customer-facing summary)</label>
+            <textarea id="editQuoteNotes" rows="2" class="form-control orevo-textarea"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Internal Studio Notes</label>
+            <textarea id="editInternalNotes" rows="2" class="form-control orevo-textarea"></textarea>
+          </div>
+          <div class="col-12 d-flex justify-content-between align-items-center pt-2">
+            <div id="modalContactLinks" class="d-flex gap-2"></div>
+            <button type="submit" class="btn btn-orevo">SAVE &amp; UPDATE</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentTab = 'custom';
+let customCache = [];
+let bulkCache = [];
+
+function switchEnquiryTab(tab) {
+  currentTab = tab;
+  document.getElementById('customPanel').classList.toggle('d-none', tab !== 'custom');
+  document.getElementById('bulkPanel').classList.toggle('d-none', tab !== 'bulk');
+  document.getElementById('tabCustomBtn').className = tab === 'custom' ? 'btn btn-orevo' : 'btn btn-orevo-outline';
+  document.getElementById('tabBulkBtn').className = tab === 'bulk' ? 'btn btn-orevo' : 'btn btn-orevo-outline';
+}
+
+document.addEventListener('DOMContentLoaded', loadAllEnquiries);
+document.getElementById('cbSearch').addEventListener('input', loadAllEnquiries);
+document.getElementById('cbStatusFilter').addEventListener('change', loadAllEnquiries);
+
+async function loadAllEnquiries() {
+  const q = document.getElementById('cbSearch').value.trim();
+  const status = document.getElementById('cbStatusFilter').value;
+  const qs = new URLSearchParams();
+  if (q) qs.set('q', q);
+  if (status) qs.set('status', status);
+
+  const [cRes, bRes] = await Promise.all([
+    OREVO.api('/api/admin/custom-orders?' + qs.toString()),
+    OREVO.api('/api/admin/bulk-orders?' + qs.toString())
+  ]);
+  customCache = cRes.custom_orders;
+  bulkCache = bRes.bulk_orders;
+  document.getElementById('badgeNewCustom').textContent = cRes.new_count;
+  document.getElementById('badgeNewBulk').textContent = bRes.new_count;
+
+  document.getElementById('customOrdersBody').innerHTML = customCache.length ? customCache.map(o => {
+    const previews = [
+      o.front_preview_url ? `<img src="${o.front_preview_url}" title="Front Preview" style="width:38px;height:46px;object-fit:contain;border:1px solid #ddd;background:#f5f2eb">` : '',
+      o.back_preview_url ? `<img src="${o.back_preview_url}" title="Back Preview" style="width:38px;height:46px;object-fit:contain;border:1px solid #ddd;background:#f5f2eb">` : ''
+    ].filter(Boolean).join(' ');
+
+    const dlLinks = [];
+    if (o.front_design) dlLinks.push(`<a href="/api/admin/designs/${o.front_design.id}/download" class="btn btn-outline-dark btn-sm rounded-0 d-block mb-1"><i class="bi bi-download"></i> Front</a>`);
+    if (o.back_design) dlLinks.push(`<a href="/api/admin/designs/${o.back_design.id}/download" class="btn btn-outline-dark btn-sm rounded-0 d-block mb-1"><i class="bi bi-download"></i> Back</a>`);
+    if (!o.front_design && !o.back_design && o.design) dlLinks.push(`<a href="/api/admin/designs/${o.design.id}/download" class="btn btn-outline-dark btn-sm rounded-0"><i class="bi bi-download"></i> Artwork</a>`);
+    (o.reference_images || []).forEach((r, idx) => dlLinks.push(`<a href="/api/admin/designs/${r.id}/download" class="btn btn-outline-secondary btn-sm rounded-0 d-block mb-1"><i class="bi bi-download"></i> Ref ${idx+1}</a>`));
+
+    return `
+      <tr>
+        <td class="font-mono small fw-bold">${o.reference_number}<div class="text-muted fw-normal">${(o.created_at||'').slice(0,10)} · ${o.mode === 'design_studio' ? 'Studio' : 'Upload'}</div></td>
+        <td class="small"><div><strong>${o.customer_name}</strong></div><div>${o.customer_email}</div><div class="font-mono">${o.customer_phone}</div></td>
+        <td class="small"><div>${o.tshirt_type} · ${o.tshirt_color}</div><div>Size: <strong class="font-mono">${o.size}</strong> × <strong class="font-mono">${o.quantity}</strong> · ${o.print_placement}</div></td>
+        <td><div class="d-flex gap-1">${previews || '<span class="text-muted small">—</span>'}</div></td>
+        <td class="small">${dlLinks.length ? dlLinks.join('') : '<span class="text-muted">Studio Canvas Only</span>'}</td>
+        <td class="small"><span class="badge bg-dark rounded-0">${o.status}</span>${o.estimated_quotation !== null ? `<div class="font-mono mt-1 fw-bold">${OREVO.formatINR(o.estimated_quotation)}</div>` : ''}</td>
+        <td><button onclick="openManageModal('custom', ${o.id})" class="btn btn-orevo-outline btn-sm">Manage</button></td>
+      </tr>`;
+  }).join('') : '<tr><td colspan="7" class="text-center py-4 text-muted">No custom design requests found.</td></tr>';
+
+  document.getElementById('bulkOrdersBody').innerHTML = bulkCache.length ? bulkCache.map(b => `
+    <tr>
+      <td class="font-mono small fw-bold">${b.reference_number}<div class="text-muted fw-normal">${(b.created_at||'').slice(0,10)}</div></td>
+      <td class="small"><div><strong>${b.organization_name}</strong></div><div>${b.contact_name} · ${b.email}</div><div class="font-mono">${b.phone}</div></td>
+      <td class="small"><div>${b.tshirt_type} · Qty: <strong class="font-mono">${b.total_quantity}</strong></div><div class="text-muted">${b.tshirt_colors} · ${b.delivery_location}</div></td>
+      <td class="small">${b.design ? `<a href="/api/admin/designs/${b.design.id}/download" class="btn btn-outline-dark btn-sm rounded-0"><i class="bi bi-download"></i> ${b.design.original_filename.slice(0,16)}</a>` : '<span class="text-muted">None</span>'}</td>
+      <td class="small"><span class="badge bg-dark rounded-0">${b.status}</span>${b.estimated_quotation !== null ? `<div class="font-mono mt-1 fw-bold">${OREVO.formatINR(b.estimated_quotation)}</div>` : ''}</td>
+      <td><button onclick="openManageModal('bulk', ${b.id})" class="btn btn-orevo-outline btn-sm">Manage</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" class="text-center py-4 text-muted">No bulk order enquiries found.</td></tr>';
+}
+
+function openManageModal(kind, id) {
+  const rec = kind === 'custom' ? customCache.find(x => x.id === id) : bulkCache.find(x => x.id === id);
+  if (!rec) return;
+  document.getElementById('editKind').value = kind;
+  document.getElementById('editId').value = id;
+  document.getElementById('modalTitle').textContent = `${rec.reference_number} — Manage ${kind === 'custom' ? 'Custom Design Request' : 'Bulk Enquiry'}`;
+  document.getElementById('editStatus').value = rec.status;
+  document.getElementById('editQuotation').value = rec.estimated_quotation !== null ? rec.estimated_quotation : '';
+  document.getElementById('editQuoteNotes').value = rec.quotation_notes || '';
+  document.getElementById('editInternalNotes').value = rec.internal_notes || '';
+
+  const gal = document.getElementById('modalPreviewGallery');
+  if (kind === 'custom') {
+    document.getElementById('modalDetailsBox').innerHTML = `
+      <div><strong>Customer:</strong> ${rec.customer_name} (${rec.customer_email}, ${rec.customer_phone})</div>
+      <div><strong>Specs:</strong> ${rec.tshirt_type} | ${rec.tshirt_color} | Size ${rec.size} × ${rec.quantity} | Placement: ${rec.print_placement} | Mode: ${rec.mode}</div>
+      <div><strong>Instructions:</strong> ${rec.custom_instructions || 'None'}</div>`;
+    if (rec.front_preview_url || rec.back_preview_url) {
+      gal.classList.remove('d-none');
+      gal.innerHTML = `
+        ${rec.front_preview_url ? `<div class="col-6"><div class="border p-2 text-center bg-light"><img src="${rec.front_preview_url}" style="max-height:220px;max-width:100%;object-fit:contain;"><div class="font-mono small mt-1">FRONT DESIGN PREVIEW</div></div></div>` : ''}
+        ${rec.back_preview_url ? `<div class="col-6"><div class="border p-2 text-center bg-light"><img src="${rec.back_preview_url}" style="max-height:220px;max-width:100%;object-fit:contain;"><div class="font-mono small mt-1">BACK DESIGN PREVIEW</div></div></div>` : ''}`;
+    } else {
+      gal.classList.add('d-none');
+    }
+    document.getElementById('modalContactLinks').innerHTML = `
+      <a href="mailto:${rec.customer_email}?subject=OREVO%20Custom%20Quote%20${rec.reference_number}" class="btn btn-outline-dark btn-sm rounded-0">Email Customer</a>
+      <a href="tel:${rec.customer_phone}" class="btn btn-outline-dark btn-sm rounded-0">Call</a>`;
+  } else {
+    gal.classList.add('d-none');
+    const sizesStr = Object.entries(rec.size_breakdown || {}).map(([k, v]) => `${k}:${v}`).join(' · ');
+    document.getElementById('modalDetailsBox').innerHTML = `
+      <div><strong>Organization:</strong> ${rec.organization_name} (${rec.contact_name} · ${rec.email} · ${rec.phone})</div>
+      <div><strong>Specs:</strong> ${rec.tshirt_type} | Total Qty: ${rec.total_quantity} | Colors: ${rec.tshirt_colors}</div>
+      <div><strong>Sizes:</strong> <span class="font-mono">${sizesStr || 'Not specified'}</span></div>
+      <div><strong>Printing:</strong> ${rec.printing_requirements} | <strong>Delivery:</strong> ${rec.delivery_location} (Expected: ${rec.expected_delivery_date || 'Flexible'})</div>
+      <div><strong>Notes:</strong> ${rec.additional_instructions || 'None'}</div>`;
+    document.getElementById('modalContactLinks').innerHTML = `
+      <a href="mailto:${rec.email}?subject=OREVO%20Bulk%20Quotation%20${rec.reference_number}" class="btn btn-outline-dark btn-sm rounded-0">Email Organization</a>
+      <a href="tel:${rec.phone}" class="btn btn-outline-dark btn-sm rounded-0">Call</a>`;
+  }
+
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('enquiryModal')).show();
+}
+
+document.getElementById('enquiryUpdateForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = document.getElementById('editKind').value;
+  const id = document.getElementById('editId').value;
+  const url = kind === 'custom' ? `/api/admin/custom-orders/${id}` : `/api/admin/bulk-orders/${id}`;
+  await OREVO.api(url, {
+    method: 'PUT',
+    body: JSON.stringify({
+      status: document.getElementById('editStatus').value,
+      estimated_quotation: document.getElementById('editQuotation').value || null,
+      quotation_notes: document.getElementById('editQuoteNotes').value,
+      internal_notes: document.getElementById('editInternalNotes').value
+    })
+  });
+  OREVO.toast('Request updated.');
+  bootstrap.Modal.getInstance(document.getElementById('enquiryModal')).hide();
+  loadAllEnquiries();
+});
+</script>
+{% endblock %}

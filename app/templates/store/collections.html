@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/coming_soon.html" import coming_soon_box %}
+{% block title %}Collections — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5 border-bottom">
+  <div class="container">
+    <div class="eyebrow mb-1">OREVO CAPSULES</div>
+    <h1 class="fw-bold mb-2">COLLECTIONS</h1>
+    <p class="text-muted mb-0">Explore our four foundational streetwear lines.</p>
+  </div>
+</section>
+
+<section class="section-pad">
+  <div class="container">
+    <div class="row g-4">
+      {% for cat in categories %}
+      <div class="col-md-6">
+        <a href="{{ url_for('web.shop') }}?category={{ cat.slug }}" class="category-card h-100">
+          <div class="row g-0 h-100">
+            <div class="col-sm-6">
+              {% if cat.image_url %}
+                <img src="{{ cat.image_url }}" alt="{{ cat.name }}" style="height:100%;min-height:280px;" onerror="OREVO.handleImgError(this)">
+              {% else %}
+                {{ coming_soon_box(extra_style='height:100%;min-height:280px;') }}
+              {% endif %}
+            </div>
+            <div class="col-sm-6 p-4 d-flex flex-column justify-content-between bg-white">
+              <div>
+                <div class="eyebrow mb-2">CAPSULE {{ "%02d"|format(loop.index) }}</div>
+                <h3 class="fw-bold mb-2">{{ cat.name }}</h3>
+                <p class="small text-muted">{{ cat.description or 'Architectural streetwear essentials.' }}</p>
+              </div>
+              <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                <span class="eyebrow text-dark">EXPLORE CAPSULE</span>
+                <i class="bi bi-arrow-right"></i>
+              </div>
+            </div>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

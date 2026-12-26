@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}My Orders — OREVO{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+      <div>
+        <div class="eyebrow mb-1">ORDER HISTORY</div>
+        <h1 class="fw-bold mb-0">MY ORDERS</h1>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('web.account_page') }}#tracking" class="btn btn-orevo-outline btn-sm">TRACK TIMELINE</a>
+        <a href="{{ url_for('web.account_page') }}" class="btn btn-orevo btn-sm">MY ACCOUNT</a>
+      </div>
+    </div>
+
+    {% if orders %}
+      <div class="d-grid gap-3">
+        {% for o in orders %}
+        <div class="surface-card">
+          <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-3 border-bottom gap-2">
+            <div>
+              <span class="font-mono fw-bold">{{ o.order_number }}</span>
+              <span class="small text-muted ms-2">{{ o.created_at.strftime('%d %b %Y, %I:%M %p') }}</span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <span class="badge bg-dark rounded-0 text-uppercase">{{ o.order_status|replace('_', ' ') }}</span>
+              <span class="badge bg-secondary rounded-0 text-uppercase">{{ o.payment_method }}: {{ o.payment_status }}</span>
+              <span class="font-mono fw-bold ms-2">₹{{ "{:,.2f}".format(o.total_amount) }}</span>
+            </div>
+          </div>
+          {% for item in o.items %}
+          <div class="d-flex justify-content-between align-items-center small py-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              {% if item.product and item.product.primary_image_url %}
+                <img src="{{ item.product.primary_image_url }}" alt="{{ item.product_name }}" style="width:48px;height:60px;object-fit:cover;border:1px solid var(--orevo-border);">
+              {% endif %}
+              <div>
+                <div class="fw-semibold">{{ item.product_name }}</div>
+                <div class="text-muted font-mono">{{ item.size }}{% if item.color %} · {{ item.color }}{% endif %} × {{ item.quantity }}</div>
+                {% if item.customization_details %}
+                  <div class="text-muted fst-italic">Custom: {{ item.customization_details }}</div>
+                {% endif %}
+              </div>
+            </div>
+            <span class="font-mono">₹{{ "{:,.2f}".format(item.line_total) }}</span>
+          </div>
+          {% endfor %}
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <a href="{{ url_for('web.order_confirmation', order_number=o.order_number) }}" class="btn btn-orevo-outline btn-sm">VIEW DETAILS</a>
+            <a href="{{ url_for('web.account_page') }}#tracking?order={{ o.order_number }}" class="btn btn-orevo btn-sm">TRACK ORDER</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="surface-card text-center py-5">
+        <p class="text-muted mb-3">You haven't placed any OREVO orders yet.</p>
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">START SHOPPING</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

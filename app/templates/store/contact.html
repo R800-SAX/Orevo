@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Contact — OREVO{% endblock %}
+
+{% block content %}
+<section class="section-pad">
+  <div class="container">
+    <div class="row g-5">
+      <div class="col-lg-5">
+        <div class="eyebrow mb-2">FOR MORE INFORMATION</div>
+        <h1 class="fw-bold mb-3">GET IN TOUCH</h1>
+        <p class="text-muted mb-4">Have questions about our products, orders or collections? We'd love to hear from you.</p>
+        <div class="surface-card">
+          <div class="mb-3"><div class="eyebrow">EMAIL</div><a href="mailto:{{ store.support_email }}" class="font-mono text-dark text-decoration-underline">{{ store.support_email }}</a></div>
+          <div class="mb-3"><div class="eyebrow">CONTACT</div><a href="tel:{{ store.support_phone|replace(' ', '') }}" class="font-mono text-dark">{{ store.support_phone }}</a></div>
+          <div class="pt-2 border-top small fw-semibold">OREVO – Wear Your Identity.</div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <form id="contactForm" class="surface-card">
+          <div class="eyebrow text-dark mb-3">SEND A MESSAGE</div>
+          <div id="contactFeedback" class="alert rounded-0 small d-none mb-3" role="alert"></div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Name *</label>
+              <input type="text" name="name" required class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Email *</label>
+              <input type="email" name="email" required class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Phone</label>
+              <input type="tel" name="phone" class="form-control orevo-input">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Subject</label>
+              <input type="text" name="subject" placeholder="Order / Sizing / Press" class="form-control orevo-input">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Message *</label>
+              <textarea name="message" rows="5" required class="form-control orevo-textarea"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-orevo mt-4">SEND MESSAGE</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('contactForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const feedback = document.getElementById('contactFeedback');
+  const submitBtn = f.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'SENDING...';
+  feedback.classList.add('d-none');
+  try {
+    const res = await OREVO.api('/api/contact', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: f.name.value,
+        email: f.email.value,
+        phone: f.phone.value,
+        subject: f.subject.value,
+        message: f.message.value
+      })
+    });
+    feedback.textContent = res.message;
+    feedback.className = 'alert alert-success rounded-0 small mb-3';
+    OREVO.toast(res.message);
+    f.reset();
+  } catch (err) {
+    feedback.textContent = err.message;
+    feedback.className = 'alert alert-danger rounded-0 small mb-3';
+    OREVO.toast(err.message, true);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'SEND MESSAGE';
+  }
+});
+</script>
+{% endblock %}

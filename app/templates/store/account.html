@@ -1,0 +1,770 @@
+{% extends "base.html" %}
+{% block title %}My Account — OREVO{% endblock %}
+
+{% block head_extra %}
+<style>
+  .acct-nav-btn {
+    border: 1px solid var(--orevo-border);
+    background: #FCFBF8;
+    color: #111111;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 10px 16px;
+    transition: all 0.15s ease;
+  }
+  .acct-nav-btn.active, .acct-nav-btn:hover {
+    background: #111111;
+    color: #FCFBF8;
+    border-color: #111111;
+  }
+  .timeline-track {
+    position: relative;
+    padding-left: 26px;
+  }
+  .timeline-track::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: #DCD6C8;
+  }
+  .timeline-step {
+    position: relative;
+    padding-bottom: 20px;
+  }
+  .timeline-step:last-child { padding-bottom: 0; }
+  .timeline-dot {
+    position: absolute;
+    left: -24px;
+    top: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid #9E988D;
+    background: #FCFBF8;
+  }
+  .timeline-step.done .timeline-dot {
+    background: #111111;
+    border-color: #111111;
+  }
+  .timeline-step.active .timeline-dot {
+    background: #FCFBF8;
+    border-color: #111111;
+    box-shadow: 0 0 0 4px rgba(17,17,17,0.12);
+  }
+  .timeline-step.cancelled .timeline-dot {
+    background: #B91C1C;
+    border-color: #B91C1C;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="py-5">
+  <div class="container">
+    <!-- Dashboard Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 pb-3 border-bottom gap-3">
+      <div>
+        <div class="eyebrow mb-1">OREVO MEMBER CONSOLE</div>
+        <h1 class="h2 fw-bold mb-1" id="acctHeadingName">{{ current_user.full_name|upper }}</h1>
+        <div class="small text-muted d-flex flex-wrap align-items-center gap-2" id="acctVerificationRow">
+          <span>{{ current_user.email }}</span>
+          <span id="emailVerifyBadge" class="badge rounded-0 {{ 'bg-dark' if current_user.is_email_verified else 'bg-warning text-dark' }}">
+            {{ 'EMAIL VERIFIED' if current_user.is_email_verified else 'EMAIL UNVERIFIED' }}
+          </span>
+          <span id="phoneVerifyBadge" class="badge rounded-0 {{ 'bg-dark' if current_user.is_phone_verified else 'bg-light text-dark border' }}">
+            {{ 'PHONE VERIFIED' if current_user.is_phone_verified else 'PHONE UNVERIFIED' }}
+          </span>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo-outline btn-sm">CONTINUE SHOPPING</a>
+        <button onclick="OREVO.logout()" class="btn btn-orevo btn-sm">LOGOUT</button>
+      </div>
+    </div>
+
+    <!-- Verification Prompt Banner (shown when email unverified or email change pending) -->
+    <div id="verifyPromptBanner" class="surface-card p-3 mb-4 border-dark {{ '' if (not current_user.is_email_verified or current_user.pending_email) else 'd-none' }}" style="background:#F7F2E7;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="small">
+          <strong>Verify your email</strong>
+          (<span class="font-mono" id="pendingTargetEmail">{{ current_user.pending_email or current_user.email }}</span>)
+          to protect your account and link any previous guest orders placed with this email.
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <input type="text" id="inlineEmailOtp" maxlength="6" placeholder="6-digit OTP" class="form-control form-control-sm orevo-input font-mono text-center" style="width:120px;">
+          <button type="button" onclick="submitEmailOtp()" class="btn btn-orevo btn-sm">Verify OTP</button>
+          <button type="button" onclick="resendEmailOtp()" class="btn btn-orevo-outline btn-sm">Resend Link</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Section Tabs -->
+    <div class="d-flex flex-wrap gap-2 mb-4" role="tablist">
+      <button type="button" class="acct-nav-btn active" data-tab="overview" onclick="switchAcctTab('overview')">Overview</button>
+      <button type="button" class="acct-nav-btn" data-tab="orders" onclick="switchAcctTab('orders')">My Orders</button>
+      <button type="button" class="acct-nav-btn" data-tab="tracking" onclick="switchAcctTab('tracking')">Order Tracking</button>
+      <button type="button" class="acct-nav-btn" data-tab="profile" onclick="switchAcctTab('profile')">My Profile</button>
+      <button type="button" class="acct-nav-btn" data-tab="addresses" onclick="switchAcctTab('addresses')">Saved Addresses</button>
+      <button type="button" class="acct-nav-btn" data-tab="notifications" onclick="switchAcctTab('notifications')">
+        Notifications <span id="notifTabBadge" class="badge bg-danger rounded-0 ms-1 d-none">0</span>
+      </button>
+    </div>
+
+    <!-- TAB A: OVERVIEW -->
+    <div id="tab-overview" class="acct-tab-pane">
+      <div class="row g-3 mb-4" id="overviewStats"></div>
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="surface-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="eyebrow text-dark mb-0">RECENT &amp; ACTIVE ORDERS</div>
+              <button type="button" onclick="switchAcctTab('orders')" class="btn btn-link text-dark p-0 small text-decoration-underline">View all orders</button>
+            </div>
+            <div id="overviewRecentOrders" class="small text-muted">Loading your orders...</div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="surface-card h-100">
+            <div class="eyebrow text-dark mb-3">PROFILE SNAPSHOT</div>
+            <div id="overviewProfileCard" class="small d-grid gap-2 text-muted">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB B: MY ORDERS -->
+    <div id="tab-orders" class="acct-tab-pane d-none">
+      <div id="myOrdersList" class="d-grid gap-3"></div>
+    </div>
+
+    <!-- TAB C: ORDER TRACKING -->
+    <div id="tab-tracking" class="acct-tab-pane d-none">
+      <div class="surface-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+          <div>
+            <div class="eyebrow mb-1">REAL-TIME FULFILLMENT</div>
+            <h3 class="h5 fw-bold mb-0">ORDER TRACKING TIMELINE</h3>
+          </div>
+          <select id="trackingOrderSelect" onchange="renderSelectedTracking()" class="form-select orevo-select font-mono" style="max-width:320px;"></select>
+        </div>
+        <div id="trackingTimelineContainer" class="small text-muted">Select an order to inspect live stages and timestamps.</div>
+      </div>
+    </div>
+
+    <!-- TAB D: MY PROFILE & SECURITY -->
+    <div id="tab-profile" class="acct-tab-pane d-none">
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <form id="profileUpdateForm" class="surface-card">
+            <div class="eyebrow text-dark mb-3">PERSONAL DETAILS &amp; RE-VERIFICATION</div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Full Name *</label>
+              <input type="text" id="profFullName" required class="form-control orevo-input">
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Email Address *</label>
+              <input type="email" id="profEmail" required class="form-control orevo-input">
+              <div id="profPendingEmailNote" class="small text-warning-emphasis mt-1 d-none"></div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Mobile Number</label>
+              <div class="input-group">
+                <input type="tel" id="profPhone" placeholder="+91 98XXXXXXXX" class="form-control orevo-input">
+                <button type="button" onclick="sendPhoneOtp()" class="btn btn-orevo-outline btn-sm">SEND VERIFY OTP</button>
+              </div>
+              <div id="phoneOtpBox" class="input-group mt-2 d-none">
+                <input type="text" id="phoneOtpInput" maxlength="6" placeholder="Enter 6-digit mobile OTP" class="form-control form-control-sm orevo-input font-mono">
+                <button type="button" onclick="verifyPhoneOtp()" class="btn btn-orevo btn-sm">CONFIRM MOBILE</button>
+              </div>
+            </div>
+
+            <hr class="my-4">
+            <div class="eyebrow text-dark mb-3">CHANGE PASSWORD (OPTIONAL)</div>
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small">Current Password</label>
+                <input type="password" id="profCurPwd" class="form-control orevo-input">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small">New Password</label>
+                <input type="password" id="profNewPwd" minlength="8" class="form-control orevo-input">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small">Confirm New</label>
+                <input type="password" id="profConfPwd" minlength="8" class="form-control orevo-input">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-orevo">SAVE PROFILE CHANGES</button>
+          </form>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="surface-card h-100">
+            <div class="eyebrow text-dark mb-3">ACTIVE SESSIONS</div>
+            <div id="activeSessionsList" class="small text-muted">Loading active sessions...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB E: SAVED ADDRESSES -->
+    <div id="tab-addresses" class="acct-tab-pane d-none">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <form id="addressForm" class="surface-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div class="eyebrow text-dark mb-0" id="addrFormHeading">ADD NEW DELIVERY ADDRESS</div>
+              <button type="button" id="cancelAddrEditBtn" onclick="resetAddressForm()" class="btn btn-link btn-sm text-muted p-0 d-none">Cancel edit</button>
+            </div>
+            <input type="hidden" id="editAddrId" value="">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Full Name *</label>
+                <input type="text" id="addrFullName" required class="form-control orevo-input">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Mobile Number *</label>
+                <input type="tel" id="addrPhone" required class="form-control orevo-input">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">House / Flat Number *</label>
+                <input type="text" id="addrHouseFlat" required placeholder="e.g. Flat 402, Sea View" class="form-control orevo-input">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Street / Area *</label>
+                <input type="text" id="addrStreetArea" required placeholder="e.g. Pali Hill, Bandra West" class="form-control orevo-input">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">City *</label>
+                <input type="text" id="addrCity" required class="form-control orevo-input">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">State *</label>
+                <input type="text" id="addrState" required class="form-control orevo-input">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">PIN Code *</label>
+                <input type="text" id="addrPin" required maxlength="6" pattern="[1-9][0-9]{5}" class="form-control orevo-input font-mono">
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="addrIsDefault" checked>
+                  <label class="form-check-label small" for="addrIsDefault">Set as default delivery address</label>
+                </div>
+              </div>
+              <div class="col-12">
+                <button type="submit" id="addrSaveBtn" class="btn btn-orevo">SAVE ADDRESS</button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="col-lg-6">
+          <div class="surface-card h-100">
+            <div class="eyebrow text-dark mb-3">SAVED ADDRESS BOOK</div>
+            <div id="savedAddressCards" class="d-grid gap-3 small">Loading...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB F: NOTIFICATIONS -->
+    <div id="tab-notifications" class="acct-tab-pane d-none">
+      <div class="surface-card">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+          <div class="eyebrow text-dark mb-0">NOTIFICATION CENTRE</div>
+          <button type="button" onclick="markAllNotificationsRead()" class="btn btn-orevo-outline btn-sm">MARK ALL AS READ</button>
+        </div>
+        <div id="customerNotifList" class="d-grid gap-2 small">Loading notifications...</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Order Details Modal -->
+<div class="modal fade" id="acctOrderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content rounded-0">
+      <div class="modal-header bg-dark text-white rounded-0">
+        <div>
+          <div class="eyebrow text-secondary" style="font-size:10px;">COMPLETE ORDER DETAILS</div>
+          <h5 class="modal-title fw-bold mb-0 font-mono" id="acctOrderModalTitle">ORDER</h5>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" id="acctOrderModalBody">Loading...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let ACCT_PROFILE = null;
+let ACCT_ORDERS = [];
+let ACCT_NOTIFS = [];
+
+function switchAcctTab(tabName, updateHash = true) {
+  document.querySelectorAll('.acct-tab-pane').forEach(p => p.classList.add('d-none'));
+  const target = document.getElementById('tab-' + tabName);
+  if (target) target.classList.remove('d-none');
+  document.querySelectorAll('.acct-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  if (updateHash) window.history.replaceState(null, '', '#' + tabName);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await refreshAllAccountData();
+  const rawHash = (window.location.hash || '').replace('#', '');
+  const [tabPart, queryPart] = rawHash.split('?');
+  if (tabPart && document.getElementById('tab-' + tabPart)) {
+    switchAcctTab(tabPart, false);
+  }
+  if (queryPart) {
+    const orderParam = new URLSearchParams(queryPart).get('order');
+    if (orderParam) {
+      const sel = document.getElementById('trackingOrderSelect');
+      if (sel) { sel.value = orderParam; renderSelectedTracking(); }
+    }
+  }
+});
+
+async function refreshAllAccountData() {
+  const [profRes, ordersRes, notifsRes] = await Promise.all([
+    OREVO.api('/api/auth/profile'),
+    OREVO.api('/api/orders'),
+    OREVO.api('/api/auth/notifications')
+  ]);
+  ACCT_PROFILE = profRes.user;
+  ACCT_ORDERS = ordersRes.orders || [];
+  ACCT_NOTIFS = notifsRes.notifications || [];
+
+  renderOverview();
+  renderOrdersList();
+  populateTrackingSelector();
+  renderProfileForm();
+  renderAddresses();
+  renderNotifications(notifsRes.unread_count || 0);
+}
+
+function renderOverview() {
+  const u = ACCT_PROFILE;
+  document.getElementById('acctHeadingName').textContent = (u.full_name || '').toUpperCase();
+  const emailBadge = document.getElementById('emailVerifyBadge');
+  emailBadge.textContent = u.is_email_verified ? 'EMAIL VERIFIED' : 'EMAIL UNVERIFIED';
+  emailBadge.className = `badge rounded-0 ${u.is_email_verified ? 'bg-dark' : 'bg-warning text-dark'}`;
+  const phoneBadge = document.getElementById('phoneVerifyBadge');
+  phoneBadge.textContent = u.is_phone_verified ? 'PHONE VERIFIED' : 'PHONE UNVERIFIED';
+  phoneBadge.className = `badge rounded-0 ${u.is_phone_verified ? 'bg-dark' : 'bg-light text-dark border'}`;
+
+  document.getElementById('verifyPromptBanner').classList.toggle('d-none', u.is_email_verified && !u.pending_email);
+  document.getElementById('pendingTargetEmail').textContent = u.pending_email || u.email;
+
+  document.getElementById('overviewStats').innerHTML = `
+    <div class="col-6 col-lg-3"><div class="surface-card h-100"><div class="eyebrow">TOTAL ORDERS</div><div class="fs-3 fw-bold font-mono">${u.total_orders || 0}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="surface-card h-100"><div class="eyebrow">ACTIVE ORDERS</div><div class="fs-3 fw-bold font-mono">${u.active_orders_count || 0}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="surface-card h-100"><div class="eyebrow">TOTAL SPENT</div><div class="fs-3 fw-bold font-mono">${OREVO.formatINR(u.total_spending || 0)}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="surface-card h-100"><div class="eyebrow">MEMBER SINCE</div><div class="fs-5 fw-bold font-mono mt-1">${(u.created_at || '').slice(0, 10)}</div></div></div>
+  `;
+
+  document.getElementById('overviewProfileCard').innerHTML = `
+    <div><strong>Name:</strong> <span class="text-dark">${u.full_name}</span></div>
+    <div><strong>Email:</strong> <span class="text-dark">${u.email}</span></div>
+    <div><strong>Mobile:</strong> <span class="font-mono text-dark">${u.phone || 'Not added'}</span></div>
+    <div><strong>Saved Addresses:</strong> <span class="font-mono text-dark">${(u.addresses || []).length}</span></div>
+    <div class="pt-2"><button type="button" onclick="switchAcctTab('profile')" class="btn btn-orevo-outline btn-sm w-100">EDIT PROFILE &amp; PASSWORD</button></div>
+  `;
+
+  const recent = ACCT_ORDERS.slice(0, 4);
+  document.getElementById('overviewRecentOrders').innerHTML = recent.length ? recent.map(o => `
+    <div class="d-flex flex-wrap justify-content-between align-items-center py-2 border-bottom gap-2">
+      <div>
+        <span class="font-mono fw-bold text-dark">${o.order_number}</span>
+        <span class="text-muted ms-2">${(o.created_at || '').slice(0, 10)}</span>
+        <span class="badge bg-dark rounded-0 ms-2 text-uppercase">${o.order_status_label || o.order_status}</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="font-mono fw-semibold text-dark">${OREVO.formatINR(o.total_amount)}</span>
+        <button type="button" onclick="openOrderDetail(${o.id})" class="btn btn-orevo-outline btn-sm">Details</button>
+      </div>
+    </div>
+  `).join('') : '<div class="py-3">You have not placed any orders yet. <a href="/shop" class="text-dark fw-semibold text-decoration-underline">Explore the collection</a>.</div>';
+}
+
+function renderOrdersList() {
+  const el = document.getElementById('myOrdersList');
+  if (!ACCT_ORDERS.length) {
+    el.innerHTML = '<div class="surface-card text-center py-5"><p class="text-muted mb-3">No orders found in your account yet.</p><a href="/shop" class="btn btn-orevo">START SHOPPING</a></div>';
+    return;
+  }
+  el.innerHTML = ACCT_ORDERS.map(o => `
+    <div class="surface-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-3 border-bottom gap-2">
+        <div>
+          <span class="font-mono fw-bold">${o.order_number}</span>
+          <span class="small text-muted ms-2">${(o.created_at || '').slice(0, 16).replace('T', ' ')} UTC</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="badge bg-dark rounded-0 text-uppercase">${o.order_status_label || o.order_status}</span>
+          <span class="badge bg-secondary rounded-0 text-uppercase">${o.payment_method}: ${o.payment_status}</span>
+          <span class="font-mono fw-bold ms-1">${OREVO.formatINR(o.total_amount)}</span>
+        </div>
+      </div>
+      <div class="d-grid gap-2 mb-3">
+        ${o.items.map(item => `
+          <div class="d-flex justify-content-between align-items-center small gap-3">
+            <div class="d-flex align-items-center gap-3">
+              <div style="width:52px;height:64px;border:1px solid var(--orevo-border);overflow:hidden;flex-shrink:0;">
+                ${OREVO.mediaHTML(item.image_url, item.product_name, 'w-100 h-100', 'object-fit:cover;', true)}
+              </div>
+              <div>
+                <div class="fw-semibold">${item.product_name}</div>
+                <div class="text-muted font-mono">Size ${item.size}${item.color ? ' · ' + item.color : ''} × ${item.quantity}</div>
+                ${item.customization_details ? `<div class="text-muted fst-italic" style="font-size:12px;">Custom: ${item.customization_details}</div>` : ''}
+              </div>
+            </div>
+            <div class="font-mono fw-semibold">${OREVO.formatINR(item.line_total)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+        <button type="button" onclick="openOrderDetail(${o.id})" class="btn btn-orevo btn-sm">VIEW DETAILS</button>
+        <button type="button" onclick="jumpToTracking('${o.order_number}')" class="btn btn-orevo-outline btn-sm">TRACK TIMELINE</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function jumpToTracking(orderNum) {
+  switchAcctTab('tracking');
+  const sel = document.getElementById('trackingOrderSelect');
+  sel.value = orderNum;
+  renderSelectedTracking();
+}
+
+function populateTrackingSelector() {
+  const sel = document.getElementById('trackingOrderSelect');
+  if (!ACCT_ORDERS.length) {
+    sel.innerHTML = '<option value="">No orders to track</option>';
+    document.getElementById('trackingTimelineContainer').innerHTML = '<p class="text-muted mb-0">Place an order to track real-time fulfillment stages here.</p>';
+    return;
+  }
+  const currentVal = sel.value;
+  sel.innerHTML = ACCT_ORDERS.map(o => `<option value="${o.order_number}">${o.order_number} — ${o.order_status_label || o.order_status}</option>`).join('');
+  if (currentVal && ACCT_ORDERS.some(o => o.order_number === currentVal)) sel.value = currentVal;
+  renderSelectedTracking();
+}
+
+function renderSelectedTracking() {
+  const orderNum = document.getElementById('trackingOrderSelect').value;
+  const o = ACCT_ORDERS.find(x => x.order_number === orderNum);
+  const box = document.getElementById('trackingTimelineContainer');
+  if (!o) { box.innerHTML = 'Select an order.'; return; }
+
+  const history = o.status_history || [];
+  const findTs = (statusList) => {
+    const match = history.find(h => statusList.includes(h.new_status));
+    return match ? match.created_at.slice(0, 16).replace('T', ' ') + ' UTC' : '';
+  };
+
+  const hasCustom = Boolean(o.custom_order_ref) || o.order_status === 'customization_in_progress' || history.some(h => h.new_status === 'customization_in_progress') || o.items.some(i => i.customization_details);
+  const isCancelled = ['cancelled', 'refunded'].includes(o.order_status);
+
+  const stages = [
+    { key: 'placed', label: 'Order Placed', ts: (o.created_at || '').slice(0, 16).replace('T', ' ') + ' UTC' },
+    { key: 'paid', label: 'Payment Confirmed', ts: (o.payments && o.payments.find(p => p.paid_at)?.paid_at || '').slice(0, 16).replace('T', ' ') || (o.payment_status === 'paid' ? findTs(['confirmed']) : '') },
+    { key: 'processing', label: 'Processing', ts: findTs(['processing']) },
+  ];
+  if (hasCustom) {
+    stages.push({ key: 'customization_in_progress', label: 'Customization in Progress', ts: findTs(['customization_in_progress']) });
+  }
+  stages.push(
+    { key: 'ready_to_ship', label: 'Ready to Ship', ts: findTs(['ready_to_ship']) },
+    { key: 'shipped', label: 'Shipped', ts: findTs(['shipped']) },
+    { key: 'delivered', label: 'Delivered', ts: findTs(['delivered']) }
+  );
+
+  const statusOrderMap = { pending: 0, confirmed: 1, processing: 2, customization_in_progress: 3, ready_to_ship: 4, shipped: 5, delivered: 6 };
+  const currentRank = statusOrderMap[o.order_status] ?? 0;
+
+  box.innerHTML = `
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 p-3 bg-light border">
+      <div><strong>Order ID:</strong> <span class="font-mono">${o.order_number}</span> · <strong>Status:</strong> <span class="badge bg-dark rounded-0">${o.order_status_label || o.order_status}</span></div>
+      ${o.estimated_delivery ? `<div><strong>Estimated Delivery:</strong> ${o.estimated_delivery}</div>` : ''}
+    </div>
+    ${isCancelled ? `<div class="alert alert-danger rounded-0 small mb-4">This order is marked <strong>${o.order_status.toUpperCase()}</strong> (${findTs(['cancelled', 'refunded']) || 'updated'}).</div>` : ''}
+    <div class="timeline-track">
+      ${stages.map((st, idx) => {
+        let state = 'pending';
+        if (st.key === 'placed') state = 'done';
+        else if (st.key === 'paid') state = o.payment_status === 'paid' ? 'done' : (isCancelled ? 'cancelled' : 'active');
+        else {
+          const rankMap = { processing: 2, customization_in_progress: 3, ready_to_ship: 4, shipped: 5, delivered: 6 };
+          const stRank = rankMap[st.key];
+          if (currentRank > stRank || (o.order_status === 'delivered' && st.key === 'delivered')) state = 'done';
+          else if (currentRank === stRank) state = 'active';
+        }
+        return `
+          <div class="timeline-step ${state}">
+            <span class="timeline-dot"></span>
+            <div class="fw-semibold text-dark">${idx + 1}. ${st.label}</div>
+            <div class="text-muted font-mono" style="font-size:11px;">${st.ts ? 'Completed: ' + st.ts : (state === 'done' ? 'Completed' : (state === 'active' ? 'In progress' : 'Pending'))}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+async function openOrderDetail(orderId) {
+  const modalEl = document.getElementById('acctOrderModal');
+  bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  const body = document.getElementById('acctOrderModalBody');
+  body.innerHTML = '<div class="py-4 text-center text-muted">Loading complete order details...</div>';
+
+  const res = await OREVO.api(`/api/orders/${orderId}`);
+  const o = res.order;
+  document.getElementById('acctOrderModalTitle').textContent = `${o.order_number} · ${o.order_status_label || o.order_status}`;
+  const payRec = (o.payments || []).slice(-1)[0];
+
+  body.innerHTML = `
+    <div class="row g-3 p-3 bg-light border mb-4 small">
+      <div class="col-6 col-md-3"><div class="eyebrow">ORDER DATE</div><div class="font-mono">${(o.created_at || '').slice(0, 10)}</div></div>
+      <div class="col-6 col-md-3"><div class="eyebrow">PAYMENT</div><div class="font-mono">${o.payment_method} · ${o.payment_status.toUpperCase()}</div></div>
+      <div class="col-6 col-md-3"><div class="eyebrow">PAYMENT ID</div><div class="font-mono">${(payRec && (payRec.razorpay_payment_id || payRec.transaction_id)) || 'Pending'}</div></div>
+      <div class="col-6 col-md-3"><div class="eyebrow">TOTAL</div><div class="font-mono fw-bold">${OREVO.formatINR(o.total_amount)}</div></div>
+    </div>
+    <div class="eyebrow text-dark mb-2">ITEMS ORDERED</div>
+    <div class="border p-3 bg-white mb-4 small">
+      ${o.items.map(i => `
+        <div class="d-flex justify-content-between py-2 border-bottom">
+          <div>
+            <strong>${i.product_name}</strong> (${i.size}${i.color ? ' · ' + i.color : ''} × ${i.quantity})
+            ${i.customization_details ? `<div class="text-muted">Customization: ${i.customization_details}</div>` : ''}
+            ${i.custom_design_url ? `<div><a href="${i.custom_design_url}" target="_blank" class="text-decoration-underline">View Custom Design</a></div>` : ''}
+          </div>
+          <div class="font-mono">${OREVO.formatINR(i.line_total)}</div>
+        </div>
+      `).join('')}
+      <div class="d-flex justify-content-between pt-2"><span>Subtotal</span><span class="font-mono">${OREVO.formatINR(o.subtotal)}</span></div>
+      ${o.discount_amount > 0 ? `<div class="d-flex justify-content-between text-success"><span>Discount (${o.coupon_code || ''})</span><span class="font-mono">-${OREVO.formatINR(o.discount_amount)}</span></div>` : ''}
+      <div class="d-flex justify-content-between"><span>Shipping</span><span class="font-mono">${o.shipping_charges === 0 ? 'FREE' : OREVO.formatINR(o.shipping_charges)}</span></div>
+      <div class="d-flex justify-content-between fw-bold border-top pt-2 mt-1"><span>Total</span><span class="font-mono">${OREVO.formatINR(o.total_amount)}</span></div>
+    </div>
+    <div class="small text-muted mb-3">
+      <strong>Shipping Address:</strong> ${o.full_name}, ${o.shipping_address}, ${o.city}, ${o.state} - ${o.pin_code} · ${o.phone}
+    </div>
+    <a href="/order-confirmation/${o.order_number}" class="btn btn-orevo-outline btn-sm">OPEN FULL RECEIPT</a>
+  `;
+}
+
+function renderProfileForm() {
+  const u = ACCT_PROFILE;
+  document.getElementById('profFullName').value = u.full_name || '';
+  document.getElementById('profEmail').value = u.email || '';
+  document.getElementById('profPhone').value = u.phone || '';
+  const pendingNote = document.getElementById('profPendingEmailNote');
+  if (u.pending_email) {
+    pendingNote.classList.remove('d-none');
+    pendingNote.textContent = `Pending re-verification for: ${u.pending_email}`;
+  } else {
+    pendingNote.classList.add('d-none');
+  }
+
+  const sessList = document.getElementById('activeSessionsList');
+  const sessions = u.sessions || [];
+  sessList.innerHTML = sessions.length ? sessions.map(s => `
+    <div class="py-2 border-bottom d-flex justify-content-between align-items-center gap-2">
+      <div>
+        <div class="fw-semibold text-dark">${s.is_current ? 'Current Session' : 'Signed-in Device'} <span class="font-mono text-muted">(${s.ip_address || 'local'})</span></div>
+        <div class="text-muted text-truncate" style="max-width:240px;font-size:11px;">${s.user_agent || 'Browser'}</div>
+      </div>
+      ${s.is_current ? '<span class="badge bg-dark rounded-0">ACTIVE</span>' : `<button type="button" onclick="revokeSession(${s.id})" class="btn btn-outline-danger btn-sm rounded-0 py-0">Revoke</button>`}
+    </div>
+  `).join('') : 'No active tracked sessions.';
+}
+
+document.getElementById('profileUpdateForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const newPwd = document.getElementById('profNewPwd').value;
+  const confPwd = document.getElementById('profConfPwd').value;
+  if (newPwd && newPwd !== confPwd) {
+    OREVO.toast('New password and confirmation do not match.', true);
+    return;
+  }
+  const payload = {
+    full_name: document.getElementById('profFullName').value.trim(),
+    email: document.getElementById('profEmail').value.trim(),
+    phone: document.getElementById('profPhone').value.trim(),
+  };
+  if (newPwd) {
+    payload.current_password = document.getElementById('profCurPwd').value;
+    payload.new_password = newPwd;
+    payload.confirm_new_password = confPwd;
+  }
+  try {
+    const res = await OREVO.api('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) });
+    OREVO.toast(res.message);
+    document.getElementById('profCurPwd').value = '';
+    document.getElementById('profNewPwd').value = '';
+    document.getElementById('profConfPwd').value = '';
+    await refreshAllAccountData();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+});
+
+async function submitEmailOtp() {
+  const otp = document.getElementById('inlineEmailOtp').value.trim();
+  try {
+    const res = await OREVO.api('/api/auth/verify-email', { method: 'POST', body: JSON.stringify({ otp }) });
+    OREVO.toast(res.message);
+    document.getElementById('inlineEmailOtp').value = '';
+    await refreshAllAccountData();
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+async function resendEmailOtp() {
+  try {
+    const res = await OREVO.api('/api/auth/resend-verification', { method: 'POST', body: JSON.stringify({}) });
+    OREVO.toast(res.message, !res.sent);
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+async function sendPhoneOtp() {
+  const phone = document.getElementById('profPhone').value.trim();
+  try {
+    const res = await OREVO.api('/api/auth/phone/send-otp', { method: 'POST', body: JSON.stringify({ phone }) });
+    OREVO.toast(res.message, !res.sent);
+    document.getElementById('phoneOtpBox').classList.remove('d-none');
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+async function verifyPhoneOtp() {
+  const otp = document.getElementById('phoneOtpInput').value.trim();
+  try {
+    const res = await OREVO.api('/api/auth/phone/verify', { method: 'POST', body: JSON.stringify({ otp }) });
+    OREVO.toast(res.message);
+    document.getElementById('phoneOtpBox').classList.add('d-none');
+    await refreshAllAccountData();
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+async function revokeSession(id) {
+  try {
+    await OREVO.api(`/api/auth/sessions/${id}`, { method: 'DELETE' });
+    OREVO.toast('Session revoked.');
+    await refreshAllAccountData();
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+function renderAddresses() {
+  const addrs = ACCT_PROFILE.addresses || [];
+  const box = document.getElementById('savedAddressCards');
+  box.innerHTML = addrs.length ? addrs.map(a => `
+    <div class="p-3 border bg-white">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div><strong>${a.full_name}</strong> · <span class="font-mono">${a.phone}</span></div>
+        ${a.is_default ? '<span class="badge bg-dark rounded-0">DEFAULT</span>' : ''}
+      </div>
+      <div class="text-muted mb-2">${a.house_flat ? a.house_flat + ', ' : ''}${a.street_area || a.address_line}<br>${a.city}, ${a.state} - <span class="font-mono text-dark">${a.pin_code}</span></div>
+      <div class="d-flex gap-2">
+        <button type="button" onclick='editAddress(${JSON.stringify(a)})' class="btn btn-orevo-outline btn-sm">Edit</button>
+        ${!a.is_default ? `<button type="button" onclick="setDefaultAddress(${a.id})" class="btn btn-orevo-outline btn-sm">Set Default</button>` : ''}
+        <button type="button" onclick="deleteAddress(${a.id})" class="btn btn-outline-danger btn-sm rounded-0">Delete</button>
+      </div>
+    </div>
+  `).join('') : '<div class="text-muted">No saved addresses yet. Add one using the form.</div>';
+}
+
+function editAddress(a) {
+  document.getElementById('editAddrId').value = a.id;
+  document.getElementById('addrFormHeading').textContent = 'EDIT DELIVERY ADDRESS';
+  document.getElementById('cancelAddrEditBtn').classList.remove('d-none');
+  document.getElementById('addrFullName').value = a.full_name || '';
+  document.getElementById('addrPhone').value = a.phone || '';
+  document.getElementById('addrHouseFlat').value = a.house_flat || '';
+  document.getElementById('addrStreetArea').value = a.street_area || a.address_line || '';
+  document.getElementById('addrCity').value = a.city || '';
+  document.getElementById('addrState').value = a.state || '';
+  document.getElementById('addrPin').value = a.pin_code || '';
+  document.getElementById('addrIsDefault').checked = Boolean(a.is_default);
+}
+
+function resetAddressForm() {
+  document.getElementById('editAddrId').value = '';
+  document.getElementById('addrFormHeading').textContent = 'ADD NEW DELIVERY ADDRESS';
+  document.getElementById('cancelAddrEditBtn').classList.add('d-none');
+  document.getElementById('addressForm').reset();
+}
+
+document.getElementById('addressForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const editId = document.getElementById('editAddrId').value;
+  const payload = {
+    full_name: document.getElementById('addrFullName').value.trim(),
+    phone: document.getElementById('addrPhone').value.trim(),
+    house_flat: document.getElementById('addrHouseFlat').value.trim(),
+    street_area: document.getElementById('addrStreetArea').value.trim(),
+    city: document.getElementById('addrCity').value.trim(),
+    state: document.getElementById('addrState').value.trim(),
+    pin_code: document.getElementById('addrPin').value.trim(),
+    is_default: document.getElementById('addrIsDefault').checked,
+  };
+  try {
+    const url = editId ? `/api/auth/addresses/${editId}` : '/api/auth/addresses';
+    const method = editId ? 'PUT' : 'POST';
+    const res = await OREVO.api(url, { method, body: JSON.stringify(payload) });
+    OREVO.toast(res.message);
+    resetAddressForm();
+    await refreshAllAccountData();
+  } catch (err) { OREVO.toast(err.message, true); }
+});
+
+async function setDefaultAddress(id) {
+  await OREVO.api(`/api/auth/addresses/${id}`, { method: 'PUT', body: JSON.stringify({ is_default: true }) });
+  OREVO.toast('Default address updated.');
+  await refreshAllAccountData();
+}
+
+async function deleteAddress(id) {
+  await OREVO.api(`/api/auth/addresses/${id}`, { method: 'DELETE' });
+  OREVO.toast('Address removed.');
+  await refreshAllAccountData();
+}
+
+function renderNotifications(unreadCount) {
+  const badge = document.getElementById('notifTabBadge');
+  badge.textContent = unreadCount;
+  badge.classList.toggle('d-none', unreadCount <= 0);
+
+  const box = document.getElementById('customerNotifList');
+  box.innerHTML = ACCT_NOTIFS.length ? ACCT_NOTIFS.map(n => `
+    <div class="p-3 border ${n.is_read ? 'bg-white' : 'bg-light border-dark'} d-flex justify-content-between align-items-start gap-3">
+      <div>
+        <div class="fw-semibold text-dark">${!n.is_read ? '<span class="badge bg-dark rounded-0 me-1" style="font-size:9px;">NEW</span>' : ''}${n.title}</div>
+        <div class="text-muted mt-1">${n.message}</div>
+        <div class="text-muted font-mono mt-1" style="font-size:11px;">${(n.created_at || '').slice(0, 16).replace('T', ' ')} UTC</div>
+      </div>
+      <div class="d-flex flex-column gap-1 align-items-end">
+        ${!n.is_read ? `<button type="button" onclick="markNotifRead(${n.id})" class="btn btn-orevo-outline btn-sm py-0" style="font-size:11px;">Mark Read</button>` : '<span class="text-muted font-mono" style="font-size:10px;">READ</span>'}
+      </div>
+    </div>
+  `).join('') : '<div class="py-4 text-center text-muted">No notifications yet. Order confirmations and shipping alerts appear here automatically.</div>';
+}
+
+async function markNotifRead(id) {
+  await OREVO.api(`/api/auth/notifications/${id}/read`, { method: 'POST', body: JSON.stringify({}) });
+  await refreshAllAccountData();
+}
+
+async function markAllNotificationsRead() {
+  await OREVO.api('/api/auth/notifications/read-all', { method: 'POST', body: JSON.stringify({}) });
+  OREVO.toast('All notifications marked read.');
+  await refreshAllAccountData();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+credentials/
+*service-account*.json
+*.pem
+*.key
+
+# Uploads & Exports
+app/static/uploads/*
+!app/static/uploads/.gitkeep
+exports/
+*.xlsx
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+.pytest_cache/
+instance/

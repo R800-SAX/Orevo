@@ -1,0 +1,100 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Expenses — OREVO Admin{% endblock %}
+{% block page_heading %}BUSINESS EXPENSE MANAGEMENT{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form id="expenseForm" class="surface-card">
+      <h5 class="fw-bold mb-3">LOG EXPENSE</h5>
+      <div class="mb-3"><label class="form-label small fw-semibold">Date *</label><input type="date" name="expense_date" required class="form-control orevo-input"></div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold">Category *</label>
+        <select name="category" required class="form-select orevo-select">
+          <option>Raw Materials</option>
+          <option>T-shirt Purchase</option>
+          <option>Printing</option>
+          <option>Packaging</option>
+          <option>Shipping</option>
+          <option>Marketing</option>
+          <option>Photography</option>
+          <option>Miscellaneous</option>
+        </select>
+      </div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Description *</label><input type="text" name="description" required class="form-control orevo-input"></div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Vendor</label><input type="text" name="vendor" class="form-control orevo-input"></div>
+      <div class="row g-2 mb-3">
+        <div class="col-6"><label class="form-label small fw-semibold">Amount (₹) *</label><input type="number" step="0.01" name="amount" required class="form-control orevo-input font-mono"></div>
+        <div class="col-6"><label class="form-label small fw-semibold">Payment Method</label><input type="text" name="payment_method" value="Bank Transfer" class="form-control orevo-input"></div>
+      </div>
+      <div class="mb-3"><label class="form-label small fw-semibold">Notes</label><textarea name="notes" rows="2" class="form-control orevo-textarea"></textarea></div>
+      <button type="submit" class="btn btn-orevo w-100">RECORD EXPENSE</button>
+    </form>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="surface-card p-0">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <span class="fw-bold">RECORDED EXPENSES</span>
+        <span class="font-mono fw-bold" id="expTotal">₹0</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-dark"><tr><th>ID</th><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th>Amount</th><th>Action</th></tr></thead>
+          <tbody id="expBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('#expenseForm input[name="expense_date"]').valueAsDate = new Date();
+  loadExpenses();
+});
+async function loadExpenses() {
+  const res = await OREVO.api('/api/admin/expenses');
+  document.getElementById('expTotal').textContent = 'Total: ' + OREVO.formatINR(res.total);
+  document.getElementById('expBody').innerHTML = res.expenses.length ? res.expenses.map(e => `
+    <tr>
+      <td class="font-mono small">${e.expense_code}</td>
+      <td class="small">${e.expense_date}</td>
+      <td class="small"><span class="badge bg-dark rounded-0">${e.category}</span></td>
+      <td class="small">${e.description}</td>
+      <td class="small">${e.vendor || '—'}</td>
+      <td class="font-mono fw-semibold">${OREVO.formatINR(e.amount)}</td>
+      <td><button onclick="delExpense(${e.id})" class="btn btn-outline-danger btn-sm rounded-0">Delete</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="7" class="text-center py-4 text-muted">No expenses logged yet.</td></tr>';
+}
+document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await OREVO.api('/api/admin/expenses', {
+      method: 'POST',
+      body: JSON.stringify({
+        expense_date: f.expense_date.value,
+        category: f.category.value,
+        description: f.description.value,
+        vendor: f.vendor.value,
+        amount: f.amount.value,
+        payment_method: f.payment_method.value,
+        notes: f.notes.value
+      })
+    });
+    OREVO.toast('Expense recorded & synced.');
+    f.description.value = '';
+    f.amount.value = '';
+    loadExpenses();
+  } catch (err) { OREVO.toast(err.message, true); }
+});
+async function delExpense(id) {
+  await OREVO.api('/api/admin/expenses/' + id, { method: 'DELETE' });
+  loadExpenses();
+}
+</script>
+{% endblock %}

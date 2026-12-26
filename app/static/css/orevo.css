@@ -1,0 +1,610 @@
+:root {
+  --orevo-cream: #F7F4EE;
+  --orevo-offwhite: #FCFBF8;
+  --orevo-stone: #EFECE4;
+  --orevo-beige: #DDD5C7;
+  --orevo-black: #111111;
+  --orevo-charcoal: #1E1E1E;
+  --orevo-grey: #6E6B65;
+  --orevo-border: #DED9CE;
+  --orevo-danger: #9B2C2C;
+  --orevo-success: #245A3B;
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--orevo-cream);
+  color: var(--orevo-black);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s ease, color 0.2s ease;
+}
+
+/* Announcement Bar */
+.announcement-bar {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 9px 16px;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* Minimal Navigation */
+.orevo-navbar {
+  background-color: rgba(247, 244, 238, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--orevo-border);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.orevo-brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.55rem;
+  letter-spacing: 0.18em;
+  color: var(--orevo-black);
+}
+
+.orevo-logo-mark {
+  display: block;
+  width: auto;
+  height: 26px;
+  max-width: 100%;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.orevo-logo-mark--sm {
+  height: 18px;
+}
+
+.orevo-logo-mark--footer {
+  height: 26px;
+}
+
+.orevo-nav-link {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orevo-charcoal);
+  padding: 8px 12px !important;
+}
+
+.orevo-nav-link:hover {
+  color: var(--orevo-black);
+  opacity: 0.65;
+}
+
+.orevo-icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--orevo-black);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 500;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.orevo-icon-btn:hover {
+  opacity: 0.65;
+}
+
+.bag-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+/* Editorial Buttons */
+.btn-orevo {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  border: 1px solid var(--orevo-black);
+  border-radius: 0;
+  padding: 13px 30px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: all 0.25s ease;
+}
+
+.btn-orevo:hover {
+  background-color: var(--orevo-charcoal);
+  color: var(--orevo-offwhite);
+  transform: translateY(-1px);
+}
+
+.btn-orevo-outline {
+  background-color: transparent;
+  color: var(--orevo-black);
+  border: 1px solid var(--orevo-black);
+  border-radius: 0;
+  padding: 13px 30px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: all 0.25s ease;
+}
+
+.btn-orevo-outline:hover {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+}
+
+.btn-orevo-light {
+  background-color: var(--orevo-cream);
+  color: var(--orevo-black);
+  border: 1px solid var(--orevo-cream);
+  border-radius: 0;
+  padding: 13px 30px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: all 0.25s ease;
+}
+
+.btn-orevo-light:hover {
+  background-color: transparent;
+  color: var(--orevo-cream);
+}
+
+/* Editorial Hero */
+.hero-section {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  position: relative;
+  overflow: hidden;
+  min-height: 82vh;
+  display: flex;
+  align-items: center;
+}
+
+.hero-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(17,17,17,0.88) 0%, rgba(17,17,17,0.45) 55%, rgba(17,17,17,0.18) 100%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 680px;
+  padding: 80px 0;
+}
+
+.hero-feature-wrap {
+  width: 100%;
+}
+
+.promo-split-media {
+  width: 100%;
+  height: 200px;
+}
+
+@media (min-width: 576px) {
+  .promo-split-media {
+    width: 46%;
+    height: auto;
+    min-height: 205px;
+  }
+}
+
+@media (min-width: 992px) {
+  .hero-feature-wrap {
+    width: 62%;
+  }
+}
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--orevo-grey);
+}
+
+.hero-title {
+  font-size: clamp(2.6rem, 6vw, 5.2rem);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.25rem;
+}
+
+.hero-subtitle {
+  font-size: 1.05rem;
+  color: #D7D2C8;
+  max-width: 500px;
+  margin-bottom: 2rem;
+}
+
+/* Category Cards */
+.category-card {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--orevo-stone);
+  border: 1px solid var(--orevo-border);
+  display: block;
+}
+
+.category-card img,
+.category-card .orevo-coming-soon {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.category-card:hover img {
+  transform: scale(1.04);
+}
+
+.category-card-caption {
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--orevo-offwhite);
+  border-top: 1px solid var(--orevo-border);
+}
+
+/* Product Cards */
+.product-card {
+  background-color: var(--orevo-offwhite);
+  border: 1px solid var(--orevo-border);
+  transition: border-color 0.25s ease, transform 0.25s ease;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.product-card:hover {
+  border-color: var(--orevo-black);
+}
+
+.product-media {
+  position: relative;
+  overflow: hidden;
+  background-color: #F4F1EA;
+  aspect-ratio: 4 / 5;
+}
+
+.product-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.product-card:hover .product-media img {
+  transform: scale(1.04);
+}
+
+.product-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  font-weight: 600;
+}
+
+.wishlist-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(252, 251, 248, 0.92);
+  border: 1px solid var(--orevo-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.wishlist-btn:hover {
+  background: var(--orevo-black);
+  color: var(--orevo-cream);
+}
+
+.product-info {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.product-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 6px;
+  color: var(--orevo-black);
+}
+
+.product-price {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.price-strike {
+  text-decoration: line-through;
+  color: var(--orevo-grey);
+  font-size: 0.82rem;
+  margin-left: 8px;
+}
+
+.size-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.size-pill {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  padding: 3px 8px;
+  border: 1px solid var(--orevo-border);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.size-pill:hover, .size-pill.active {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  border-color: var(--orevo-black);
+}
+
+.size-pill.oos {
+  opacity: 0.35;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* Brand Statement Band */
+.statement-band {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  padding: 96px 0;
+  text-align: center;
+}
+
+.statement-heading {
+  font-size: clamp(2rem, 5vw, 4.2rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Promo Banner */
+.promo-section {
+  background-color: var(--orevo-stone);
+  border-top: 1px solid var(--orevo-border);
+  border-bottom: 1px solid var(--orevo-border);
+}
+
+/* Instagram Grid */
+.ig-tile {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1 / 1;
+  background-color: var(--orevo-stone);
+  border: 1px solid var(--orevo-border);
+}
+
+.ig-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.ig-tile:hover img {
+  transform: scale(1.06);
+}
+
+/* Forms */
+.orevo-input, .orevo-select, .orevo-textarea {
+  border-radius: 0 !important;
+  border: 1px solid var(--orevo-border) !important;
+  background-color: var(--orevo-offwhite) !important;
+  padding: 11px 14px !important;
+  font-size: 14px !important;
+  color: var(--orevo-black) !important;
+}
+
+.orevo-input:focus, .orevo-select:focus, .orevo-textarea:focus {
+  border-color: var(--orevo-black) !important;
+  box-shadow: none !important;
+}
+
+/* Footer */
+.orevo-footer {
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  padding-top: 72px;
+  padding-bottom: 36px;
+}
+
+.orevo-footer a {
+  color: #C7C2B8;
+  font-size: 13px;
+}
+
+.orevo-footer a:hover {
+  color: var(--orevo-cream);
+}
+
+/* Toast Notification */
+.orevo-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2000;
+  background-color: var(--orevo-black);
+  color: var(--orevo-cream);
+  border: 1px solid #333;
+  padding: 14px 22px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+  display: none;
+}
+
+.orevo-toast.error {
+  background-color: var(--orevo-danger);
+}
+
+/* Cart Drawer */
+.offcanvas-orevo {
+  background-color: var(--orevo-cream);
+  border-left: 1px solid var(--orevo-border);
+}
+
+.section-pad {
+  padding: 76px 0;
+}
+
+.surface-card {
+  background-color: var(--orevo-offwhite);
+  border: 1px solid var(--orevo-border);
+  padding: 28px;
+}
+
+/* Coming Soon Empty Image Placeholder */
+.orevo-coming-soon {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  background-color: #EFE9DC;
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.045) 1px, transparent 1px),
+    repeating-linear-gradient(-45deg, rgba(17, 17, 17, 0.02) 0px, rgba(17, 17, 17, 0.02) 1px, transparent 1px, transparent 14px);
+  background-size: 36px 36px, 36px 36px, auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  text-align: center;
+  color: var(--orevo-black);
+}
+
+.orevo-coming-soon__frame {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(17, 17, 17, 0.18);
+  background: rgba(247, 244, 238, 0.58);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+}
+
+.orevo-coming-soon__eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--orevo-grey);
+}
+
+.orevo-coming-soon__title {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--orevo-black);
+}
+
+.orevo-coming-soon--compact {
+  padding: 4px;
+}
+
+.orevo-coming-soon--compact .orevo-coming-soon__frame {
+  padding: 4px;
+  gap: 2px;
+}
+
+.orevo-coming-soon--compact .orevo-coming-soon__title {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  line-height: 1.15;
+}
+
+.orevo-coming-soon--compact .orevo-coming-soon__eyebrow {
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
