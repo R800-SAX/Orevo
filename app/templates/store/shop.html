@@ -108,9 +108,9 @@ async function loadProducts() {
             ${p.discount_price && p.discount_price < p.selling_price ? `<span class="price-strike">${OREVO.formatINR(p.selling_price)}</span>` : ''}
           </div>
           <div class="size-pills">
-            ${p.variants.map(v => `<button type="button" class="size-pill js-card-size-pill ${v.stock_quantity <= 0 ? 'oos' : ''}" data-size="${v.size}" data-stock="${v.stock_quantity}">${v.size}</button>`).join('')}
+            ${p.variants.map(v => `<button type="button" class="size-pill js-card-size-pill ${v.stock_quantity <= 0 ? 'oos' : ''}" data-size="${v.size}">${v.size}</button>`).join('')}
           </div>
-          <div class="small font-mono text-muted mt-2 js-card-stock-label">${p.total_stock > 0 ? `In Stock (${p.total_stock})` : 'Out of Stock'}</div>
+          ${p.total_stock <= 0 ? '<div class="small font-mono text-danger mt-2">Out of Stock</div>' : ''}
           <button type="button" class="btn btn-orevo-outline btn-sm w-100 mt-2 js-quick-add" data-product-id="${p.id}">ADD TO CART</button>
         </div>
       </div>

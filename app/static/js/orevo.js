@@ -218,7 +218,7 @@ window.OREVO = (() => {
         }
       });
     }
-    // Quick add size buttons on product cards + dynamic stock label
+    // Quick add size buttons on product cards
     document.addEventListener('click', (e) => {
       const pill = e.target.closest('.js-card-size-pill');
       if (!pill || pill.classList.contains('oos')) return;
@@ -226,20 +226,6 @@ window.OREVO = (() => {
       card.querySelectorAll('.js-card-size-pill').forEach(p => p.classList.remove('active'));
       pill.classList.add('active');
       card.dataset.selectedSize = pill.dataset.size;
-      const stockLabel = card.querySelector('.js-card-stock-label');
-      if (stockLabel && pill.dataset.stock !== undefined) {
-        const qty = Number(pill.dataset.stock);
-        if (qty <= 0) {
-          stockLabel.textContent = `Size ${pill.dataset.size}: Out of Stock`;
-          stockLabel.className = 'small font-mono text-danger mt-2 js-card-stock-label';
-        } else if (qty <= 5) {
-          stockLabel.textContent = `Size ${pill.dataset.size}: Low Stock (${qty} left)`;
-          stockLabel.className = 'small font-mono text-warning-emphasis mt-2 js-card-stock-label';
-        } else {
-          stockLabel.textContent = `Size ${pill.dataset.size}: In Stock (${qty})`;
-          stockLabel.className = 'small font-mono text-success mt-2 js-card-stock-label';
-        }
-      }
     });
     // Front / Back gallery switch on product cards
     document.addEventListener('click', (e) => {

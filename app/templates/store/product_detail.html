@@ -56,7 +56,7 @@
         <div class="mb-4">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="eyebrow text-dark">SELECT SIZE</span>
-            <span id="stockStatusText" class="small font-mono text-muted">Choose a size</span>
+            <span id="stockStatusText" class="small font-mono text-danger"></span>
           </div>
           <div class="d-flex flex-wrap gap-2" id="detailSizeGroup">
             {% for v in product.variants %}
@@ -135,12 +135,8 @@ document.querySelectorAll('.js-detail-size').forEach(btn => {
     if (stock <= 0) {
       label.textContent = `Out of Stock (${chosenSize})`;
       label.className = 'small font-mono text-danger';
-    } else if (stock <= 5) {
-      label.textContent = `Low Stock — Only ${stock} left in ${chosenSize}`;
-      label.className = 'small font-mono text-warning-emphasis';
     } else {
-      label.textContent = `In Stock (${stock} available in ${chosenSize})`;
-      label.className = 'small font-mono text-success';
+      label.textContent = '';
     }
   });
 });
