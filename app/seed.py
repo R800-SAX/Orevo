@@ -53,7 +53,7 @@ def seed_initial_data():
         "announcement_text": "INTRODUCING OREVO — NEW ERA OF STREETWEAR",
         "support_email": "rajya.sax2004@gmail.com",
         "support_phone": "+91 8000495747",
-        "instagram_url": "https://instagram.com/orevo.streetwear",
+        "instagram_url": "https://www.instagram.com/orevo.wear?lqvp=c2M0YTRicmd0NTQy",
         "shipping_fee": "99",
         "free_shipping_threshold": "1999",
         "low_stock_threshold": "5",

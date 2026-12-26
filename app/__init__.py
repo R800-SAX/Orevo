@@ -83,11 +83,13 @@ def create_app(config_name: str = None) -> Flask:
         announcement = "INTRODUCING OREVO — NEW ERA OF STREETWEAR"
         support_email = "rajya.sax2004@gmail.com"
         support_phone = "+91 8000495747"
+        instagram_url = "https://www.instagram.com/orevo.wear?lqvp=c2M0YTRicmd0NTQy"
         try:
             settings = {r.setting_key: r.setting_value for r in BusinessSetting.query.all() if r.setting_value}
             announcement = settings.get("announcement_text", announcement)
             support_email = settings.get("support_email", support_email)
             support_phone = settings.get("support_phone", support_phone)
+            instagram_url = settings.get("instagram_url", instagram_url)
         except Exception:
             pass
         return {
@@ -95,6 +97,7 @@ def create_app(config_name: str = None) -> Flask:
             "announcement_text": announcement,
             "support_email": support_email,
             "support_phone": support_phone,
+            "instagram_url": instagram_url,
             "currency_symbol": app.config.get("CURRENCY_SYMBOL", "₹"),
             "google_oauth_configured": bool(
                 (app.config.get("GOOGLE_OAUTH_CLIENT_ID") or "").strip()
