@@ -1,6 +1,9 @@
 from flask import Blueprint, request, jsonify
+from flask_login import current_user
 from sqlalchemy import or_
-from app.models import Product, Category, ProductVariant
+from app.extensions import db
+from app.models import Product, Category, ProductVariant, ProductReview, Order, OrderItem
+from app.utils.security import is_valid_email, rate_limit, log_audit
 
 products_bp = Blueprint("products", __name__, url_prefix="/api")
 
@@ -156,3 +159,108 @@ def get_product(product_id):
 def list_categories():
     cats = Category.query.filter_by(is_active=True).order_by(Category.display_order.asc(), Category.id.asc()).all()
     return jsonify({"categories": [c.to_dict() for c in cats]}), 200
+
+
+@products_bp.route("/products/<int:product_id>/reviews", methods=["GET"])
+def list_product_reviews(product_id):
+    product = Product.query.filter_by(id=product_id, status="active").first()
+    if not product:
+        return jsonify({"error": "Product not found."}), 404
+    revs = (
+        ProductReview.query.filter_by(product_id=product.id, is_approved=True)
+        .order_by(ProductReview.created_at.desc())
+        .all()
+    )
+    return jsonify(
+        {
+            "reviews": [r.to_dict(include_email=False) for r in revs],
+            "review_count": product.review_count,
+            "average_rating": product.average_rating,
+        }
+    ), 200
+
+
+@products_bp.route("/products/<int:product_id>/reviews", methods=["POST"])
+@rate_limit(max_calls=15, window_seconds=60)
+def submit_product_review(product_id):
+    product = Product.query.filter_by(id=product_id, status="active").first()
+    if not product:
+        return jsonify({"error": "Product not found."}), 404
+
+    data = request.get_json(silent=True) or {}
+    reviewer_name = (
+        current_user.full_name
+        if current_user.is_authenticated and not data.get("reviewer_name")
+        else (data.get("reviewer_name") or "")
+    ).strip()
+    reviewer_email = (
+        current_user.email
+        if current_user.is_authenticated and not data.get("reviewer_email")
+        else (data.get("reviewer_email") or "")
+    ).strip().lower()
+    title = (data.get("title") or "").strip()[:180] or None
+    comment = (data.get("comment") or "").strip()
+
+    try:
+        rating = int(data.get("rating") or 0)
+    except (TypeError, ValueError):
+        rating = 0
+
+    if rating < 1 or rating > 5:
+        return jsonify({"error": "Please select a star rating from 1 to 5."}), 400
+    if len(reviewer_name) < 2:
+        return jsonify({"error": "Your name is required."}), 400
+    if not is_valid_email(reviewer_email):
+        return jsonify({"error": "A valid email address is required."}), 400
+    if len(comment) < 5:
+        return jsonify({"error": "Please write a review comment (at least 5 characters)."}), 400
+
+    # Check if customer has an eligible non-cancelled order containing this product
+    verified_order = None
+    if current_user.is_authenticated:
+        verified_order = (
+            Order.query.join(OrderItem)
+            .filter(
+                Order.user_id == current_user.id,
+                Order.order_status.notin_(["cancelled", "refunded"]),
+                OrderItem.product_id == product.id,
+            )
+            .order_by(Order.created_at.desc())
+            .first()
+        )
+    if not verified_order:
+        verified_order = (
+            Order.query.join(OrderItem)
+            .filter(
+                db.func.lower(Order.email) == reviewer_email,
+                Order.order_status.notin_(["cancelled", "refunded"]),
+                OrderItem.product_id == product.id,
+            )
+            .order_by(Order.created_at.desc())
+            .first()
+        )
+
+    review = ProductReview(
+        product_id=product.id,
+        user_id=current_user.id if current_user.is_authenticated else None,
+        order_id=verified_order.id if verified_order else None,
+        reviewer_name=reviewer_name,
+        reviewer_email=reviewer_email,
+        rating=rating,
+        title=title,
+        comment=comment,
+        is_verified_purchase=bool(verified_order),
+        is_approved=True,
+    )
+    db.session.add(review)
+    log_audit("product_review_added", "product", product.id, f"Rating {rating}/5 by {reviewer_email}")
+    db.session.commit()
+
+    return jsonify(
+        {
+            "message": "Thank you! Your customer review has been published.",
+            "review": review.to_dict(include_email=False),
+            "review_count": product.review_count,
+            "average_rating": product.average_rating,
+        }
+    ), 201

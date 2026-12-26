@@ -91,6 +91,62 @@
       </div>
     </div>
 
+    <!-- CUSTOMER REVIEWS SECTION -->
+    <div class="mt-5 pt-5 border-top" id="customerReviewsSection">
+      <div class="row g-5">
+        <div class="col-lg-5">
+          <div class="surface-card">
+            <div class="eyebrow mb-1">COMMUNITY FEEDBACK</div>
+            <h3 class="h4 fw-bold mb-2">CUSTOMER REVIEWS</h3>
+            <div id="reviewRatingSummary" class="font-mono small text-muted mb-4">
+              {% if product.review_count > 0 %}
+                <span class="text-dark fw-bold fs-5">★ {{ product.average_rating }} / 5</span> · {{ product.review_count }} review(s)
+              {% else %}
+                No reviews yet — be the first to review this piece.
+              {% endif %}
+            </div>
+
+            <form id="productReviewForm">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Your Rating *</label>
+                <div class="d-flex gap-2" id="starPicker">
+                  {% for r in [1,2,3,4,5] %}
+                    <button type="button" class="btn btn-orevo-outline btn-sm js-star-pick {% if r == 5 %}active bg-dark text-white{% endif %}" data-val="{{ r }}">★ {{ r }}</button>
+                  {% endfor %}
+                </div>
+                <input type="hidden" id="reviewRatingVal" value="5">
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Your Name *</label>
+                  <input type="text" id="revName" required class="form-control orevo-input" value="{{ current_user.full_name if current_user.is_authenticated else '' }}">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold">Email *</label>
+                  <input type="email" id="revEmail" required class="form-control orevo-input" value="{{ current_user.email if current_user.is_authenticated else '' }}">
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Headline (Optional)</label>
+                <input type="text" id="revTitle" placeholder="e.g. Heavyweight fit feels insane" class="form-control orevo-input">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Your Review *</label>
+                <textarea id="revComment" rows="3" required minlength="5" placeholder="Share fit, fabric feel, and print quality..." class="form-control orevo-textarea"></textarea>
+              </div>
+              <button type="submit" id="revSubmitBtn" class="btn btn-orevo w-100">SUBMIT REVIEW</button>
+            </form>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="eyebrow text-dark mb-3">VERIFIED &amp; CUSTOMER REVIEWS</div>
+          <div id="reviewsListContainer" class="d-grid gap-3">
+            <div class="surface-card text-muted small">Loading customer reviews...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     {% if related %}
     <div class="mt-5 pt-5 border-top">
       <div class="eyebrow mb-1">PAIR IT WITH</div>
@@ -144,6 +200,67 @@ document.querySelectorAll('.js-detail-size').forEach(btn => {
 document.addEventListener('DOMContentLoaded', () => {
   const firstBtn = document.querySelector('.js-detail-size:not(.oos)');
   if (firstBtn) firstBtn.click();
+  loadProductReviews();
+});
+
+document.querySelectorAll('.js-star-pick').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('reviewRatingVal').value = btn.dataset.val;
+    document.querySelectorAll('.js-star-pick').forEach(b => b.classList.remove('active', 'bg-dark', 'text-white'));
+    btn.classList.add('active', 'bg-dark', 'text-white');
+  });
+});
+
+async function loadProductReviews() {
+  try {
+    const res = await OREVO.api('/api/products/{{ product.id }}/reviews');
+    const sum = document.getElementById('reviewRatingSummary');
+    if (res.review_count > 0) {
+      sum.innerHTML = `<span class="text-dark fw-bold fs-5">★ ${res.average_rating} / 5</span> · ${res.review_count} review(s)`;
+    } else {
+      sum.textContent = 'No reviews yet — be the first to review this piece.';
+    }
+    const box = document.getElementById('reviewsListContainer');
+    box.innerHTML = res.reviews.length ? res.reviews.map(r => `
+      <div class="surface-card">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <div class="font-mono fw-bold small">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} <span class="ms-2">${r.title || ''}</span></div>
+          ${r.is_verified_purchase ? '<span class="badge bg-dark rounded-0" style="font-size:10px;">VERIFIED BUYER</span>' : ''}
+        </div>
+        <p class="small text-muted mb-2">${r.comment}</p>
+        <div class="font-mono text-muted" style="font-size:11px;">${r.reviewer_name} · ${(r.created_at || '').slice(0, 10)}</div>
+        ${r.admin_reply ? `<div class="mt-2 p-2 bg-light border-start border-dark border-2 small"><strong>OREVO Studio:</strong> ${r.admin_reply}</div>` : ''}
+      </div>
+    `).join('') : '<div class="surface-card text-muted small">No customer reviews yet.</div>';
+  } catch (e) {}
+}
+
+document.getElementById('productReviewForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('revSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'SUBMITTING...';
+  try {
+    const res = await OREVO.api('/api/products/{{ product.id }}/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        rating: Number(document.getElementById('reviewRatingVal').value),
+        reviewer_name: document.getElementById('revName').value.trim(),
+        reviewer_email: document.getElementById('revEmail').value.trim(),
+        title: document.getElementById('revTitle').value.trim(),
+        comment: document.getElementById('revComment').value.trim()
+      })
+    });
+    OREVO.toast(res.message);
+    document.getElementById('revTitle').value = '';
+    document.getElementById('revComment').value = '';
+    await loadProductReviews();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'SUBMIT REVIEW';
+  }
 });
 
 document.getElementById('addToBagBtn').addEventListener('click', () => {

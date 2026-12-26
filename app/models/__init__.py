@@ -8,7 +8,7 @@ from app.models.user import (
     CustomerNotification,
     utcnow,
 )
-from app.models.catalog import Category, Product, ProductImage, ProductVariant
+from app.models.catalog import Category, Product, ProductImage, ProductVariant, ProductReview
 from app.models.cart import Cart, CartItem, Wishlist, WishlistItem
 from app.models.order import (
     Order,
@@ -51,6 +51,7 @@ __all__ = [
     "Product",
     "ProductImage",
     "ProductVariant",
+    "ProductReview",
     "Cart",
     "CartItem",
     "Wishlist",

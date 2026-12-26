@@ -65,6 +65,27 @@ class Product(db.Model):
         cascade="all, delete-orphan",
         order_by="ProductVariant.id.asc()",
     )
+    reviews = db.relationship(
+        "ProductReview",
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductReview.created_at.desc()",
+    )
+
+    @property
+    def approved_reviews(self):
+        return [r for r in self.reviews if r.is_approved]
+
+    @property
+    def review_count(self) -> int:
+        return len(self.approved_reviews)
+
+    @property
+    def average_rating(self) -> float:
+        revs = self.approved_reviews
+        if not revs:
+            return 0.0
+        return round(sum(r.rating for r in revs) / len(revs), 1)
 
     @property
     def effective_price(self) -> Decimal:
@@ -109,6 +130,9 @@ class Product(db.Model):
             "variants": [v.to_dict() for v in self.variants],
             "available_sizes": [v.size for v in self.variants if v.stock_quantity > 0],
             "total_stock": self.total_stock,
+            "review_count": self.review_count,
+            "average_rating": self.average_rating,
+            "total_reviews_all": len(self.reviews),
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
         if include_cost:
@@ -178,3 +202,43 @@ class ProductVariant(db.Model):
             "is_low_stock": self.is_low_stock,
             "is_out_of_stock": self.is_out_of_stock,
         }
+
+
+class ProductReview(db.Model):
+    __tablename__ = "product_reviews"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True)
+    reviewer_name = db.Column(db.String(120), nullable=False)
+    reviewer_email = db.Column(db.String(160), nullable=False, index=True)
+    rating = db.Column(db.Integer, nullable=False)  # 1..5
+    title = db.Column(db.String(180), nullable=True)
+    comment = db.Column(db.Text, nullable=False)
+    is_verified_purchase = db.Column(db.Boolean, default=False, nullable=False)
+    is_approved = db.Column(db.Boolean, default=True, nullable=False, index=True)
+    admin_reply = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False, index=True)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    product = db.relationship("Product", back_populates="reviews")
+
+    def to_dict(self, include_email: bool = False):
+        data = {
+            "id": self.id,
+            "product_id": self.product_id,
+            "product_name": self.product.name if self.product else None,
+            "order_id": self.order_id,
+            "reviewer_name": self.reviewer_name,
+            "rating": self.rating,
+            "title": self.title,
+            "comment": self.comment,
+            "is_verified_purchase": self.is_verified_purchase,
+            "is_approved": self.is_approved,
+            "admin_reply": self.admin_reply,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+        if include_email:
+            data["reviewer_email"] = self.reviewer_email
+        return data

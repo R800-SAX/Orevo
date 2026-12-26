@@ -103,6 +103,7 @@ async function loadProducts() {
         </div>
         <div class="product-info">
           <a href="/product/${p.slug}" class="product-title">${p.name}</a>
+          ${p.review_count > 0 ? `<div class="small font-mono text-dark mt-1">★ ${p.average_rating} <span class="text-muted">(${p.review_count})</span></div>` : ''}
           <div class="product-price">
             ${OREVO.formatINR(p.effective_price)}
             ${p.discount_price && p.discount_price < p.selling_price ? `<span class="price-strike">${OREVO.formatINR(p.selling_price)}</span>` : ''}

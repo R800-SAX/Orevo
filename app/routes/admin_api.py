@@ -10,6 +10,7 @@ from app.models import (
     Product,
     ProductImage,
     ProductVariant,
+    ProductReview,
     Order,
     OrderNotification,
     CustomerNotification,
@@ -516,13 +517,92 @@ def admin_list_orders():
         )
 
     pagination = query.order_by(Order.created_at.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    serialized_orders = []
+    for o in pagination.items:
+        od = o.to_dict()
+        item_pids = [it.product_id for it in o.items if it.product_id]
+        matched_revs = []
+        if item_pids:
+            matched_revs = (
+                ProductReview.query.filter(
+                    ProductReview.product_id.in_(item_pids),
+                    (ProductReview.order_id == o.id) | (db.func.lower(ProductReview.reviewer_email) == (o.email or "").lower()),
+                )
+                .order_by(ProductReview.created_at.desc())
+                .all()
+            )
+        od["customer_reviews"] = [r.to_dict(include_email=True) for r in matched_revs]
+        serialized_orders.append(od)
+
     return jsonify(
         {
-            "orders": [o.to_dict() for o in pagination.items],
+            "orders": serialized_orders,
             "statuses": [{"key": k, "label": v} for k, v in ORDER_STATUS_LABELS.items()],
             "pagination": {"page": pagination.page, "pages": pagination.pages, "total": pagination.total},
         }
     ), 200
+
+
+@admin_api_bp.route("/products/<int:product_id>/reviews", methods=["GET"])
+@login_required
+@admin_required
+def admin_product_reviews(product_id):
+    product = db.session.get(Product, product_id)
+    if not product:
+        return jsonify({"error": "Product not found."}), 404
+    revs = ProductReview.query.filter_by(product_id=product.id).order_by(ProductReview.created_at.desc()).all()
+    return jsonify(
+        {
+            "product": product.to_dict(include_cost=True),
+            "reviews": [r.to_dict(include_email=True) for r in revs],
+        }
+    ), 200
+
+
+@admin_api_bp.route("/reviews", methods=["GET"])
+@login_required
+@admin_required
+def admin_list_all_reviews():
+    q = (request.args.get("q") or "").strip()
+    query = ProductReview.query
+    if q:
+        pattern = f"%{q}%"
+        query = query.filter(
+            (ProductReview.reviewer_name.ilike(pattern))
+            | (ProductReview.reviewer_email.ilike(pattern))
+            | (ProductReview.comment.ilike(pattern))
+        )
+    revs = query.order_by(ProductReview.created_at.desc()).limit(100).all()
+    return jsonify({"reviews": [r.to_dict(include_email=True) for r in revs]}), 200
+
+
+@admin_api_bp.route("/reviews/<int:review_id>", methods=["PUT"])
+@login_required
+@admin_required
+def admin_update_review(review_id):
+    rev = db.session.get(ProductReview, review_id)
+    if not rev:
+        return jsonify({"error": "Review not found."}), 404
+    data = request.get_json(silent=True) or {}
+    if "is_approved" in data:
+        rev.is_approved = bool(data["is_approved"])
+    if "admin_reply" in data:
+        rev.admin_reply = (data["admin_reply"] or "").strip() or None
+    log_audit("review_moderated", "product_review", rev.id, f"Approved={rev.is_approved}", user_id=current_user.id)
+    db.session.commit()
+    return jsonify({"message": "Review updated.", "review": rev.to_dict(include_email=True)}), 200
+
+
+@admin_api_bp.route("/reviews/<int:review_id>", methods=["DELETE"])
+@login_required
+@admin_required
+def admin_delete_review(review_id):
+    rev = db.session.get(ProductReview, review_id)
+    if not rev:
+        return jsonify({"error": "Review not found."}), 404
+    db.session.delete(rev)
+    db.session.commit()
+    return jsonify({"message": "Review deleted."}), 200
 
 
 @admin_api_bp.route("/orders/<int:order_id>", methods=["GET"])

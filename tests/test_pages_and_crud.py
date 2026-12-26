@@ -147,3 +147,67 @@ def test_contact_newsletter_and_admin_crud(admin_client, client):
     assert clean_uri.startswith("mysql+pymysql://")
     assert "ssl-mode" not in clean_uri
     assert ssl_flag is True
+
+
+def test_product_customer_reviews_and_admin_moderation(app, client, admin_client):
+    with app.app_context():
+        p = Product.query.filter_by(sku="ORV-FD-001").first() or Product.query.first()
+        pid = p.id
+        slug = p.slug
+
+    # Place an order so reviewer becomes a verified buyer
+    client.post("/api/cart/add", json={"product_id": pid, "size": "M", "quantity": 1})
+    o_res = client.post(
+        "/api/orders/create",
+        json={
+            "full_name": "Karan Reviewer",
+            "email": "karan.rev@example.com",
+            "phone": "+91 9811199887",
+            "address": "10 Link Road",
+            "city": "Mumbai",
+            "state": "Maharashtra",
+            "pin_code": "400050",
+            "payment_method": "COD",
+        },
+    )
+    assert o_res.status_code == 201
+
+    # Submit customer review -> marked verified buyer, email hidden publicly
+    rev_res = client.post(
+        f"/api/products/{pid}/reviews",
+        json={
+            "reviewer_name": "Karan Reviewer",
+            "reviewer_email": "karan.rev@example.com",
+            "rating": 5,
+            "title": "Heavyweight perfection",
+            "comment": "Fabric drape and screen print look insane in person.",
+        },
+    )
+    assert rev_res.status_code == 201
+    rev_data = rev_res.get_json()
+    assert rev_data["review"]["is_verified_purchase"] is True
+    assert "reviewer_email" not in rev_data["review"]
+    assert rev_data["average_rating"] == 5.0
+    assert rev_data["review_count"] == 1
+
+    # Storefront detail page renders Customer Reviews section cleanly
+    assert b"CUSTOMER REVIEWS" in client.get(f"/product/{slug}").data
+
+    # Admin Orders API surfaces customer_reviews column data cleanly
+    adm_orders = admin_client.get("/api/admin/orders?q=karan.rev@example.com")
+    assert adm_orders.status_code == 200
+    orders_list = adm_orders.get_json()["orders"]
+    assert len(orders_list) >= 1
+    assert orders_list[0]["customer_reviews"][0]["rating"] == 5
+
+    # Admin moderates review (add reply + hide) and verifies public list hides it
+    rev_id = rev_data["review"]["id"]
+    mod = admin_client.put(
+        f"/api/admin/reviews/{rev_id}",
+        json={"is_approved": False, "admin_reply": "Appreciate the love!"},
+    )
+    assert mod.status_code == 200
+    assert mod.get_json()["review"]["admin_reply"] == "Appreciate the love!"
+
+    pub = client.get(f"/api/products/{pid}/reviews").get_json()
+    assert pub["review_count"] == 0
