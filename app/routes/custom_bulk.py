@@ -264,7 +264,10 @@ def submit_bulk_order():
     else:
         parsed_sizes = {}
 
-    clean_sizes = {sz: max(0, int(parsed_sizes.get(sz, 0) or 0)) for sz in ["S", "M", "L", "XL", "XXL"]}
+    try:
+        clean_sizes = {sz: max(0, int(parsed_sizes.get(sz, 0) or 0)) for sz in ["S", "M", "L", "XL", "XXL"]}
+    except (TypeError, ValueError):
+        return jsonify({"error": "Size breakdown quantities must be valid integers."}), 400
 
     uid = current_user.id if current_user.is_authenticated else None
     design_record = None

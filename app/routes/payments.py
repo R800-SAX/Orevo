@@ -44,23 +44,44 @@ def payment_integration_status():
     return jsonify({"razorpay": status}), 200
 
 
+def _resolve_order(order_id, order_number):
+    """Resolve an Order by integer ID or order_number, raising ValueError on malformed ID."""
+    if order_number:
+        return Order.query.filter_by(order_number=order_number).first()
+    if order_id not in (None, ""):
+        try:
+            oid = int(order_id)
+        except (TypeError, ValueError):
+            raise ValueError("Invalid order_id.")
+        return db.session.get(Order, oid)
+    return None
+
+
+def _check_order_access(order: Order):
+    """Prevent IDOR/tampering on registered customer orders."""
+    if order.user_id:
+        if not current_user.is_authenticated or (not current_user.is_admin and order.user_id != current_user.id):
+            return jsonify({"error": "Unauthorized access to order."}), 403
+    return None
+
+
 @payments_bp.route("/create-order", methods=["POST"])
 def create_payment_order():
     data = request.get_json(silent=True) or {}
     order_id = data.get("order_id")
     order_number = (data.get("order_number") or "").strip().upper()
 
-    order = None
-    if order_id:
-        order = db.session.get(Order, int(order_id))
-    elif order_number:
-        order = Order.query.filter_by(order_number=order_number).first()
+    try:
+        order = _resolve_order(order_id, order_number)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if not order:
         return jsonify({"error": "Order not found."}), 404
 
-    if current_user.is_authenticated and not current_user.is_admin and order.user_id and order.user_id != current_user.id:
-        return jsonify({"error": "Unauthorized access to order."}), 403
+    auth_err = _check_order_access(order)
+    if auth_err:
+        return auth_err
 
     try:
         payload = create_razorpay_order(order)
@@ -87,14 +108,17 @@ def verify_payment():
     if not razorpay_order_id or not razorpay_payment_id or not razorpay_signature:
         return jsonify({"error": "Missing Razorpay payment verification parameters."}), 400
 
-    order = None
-    if order_id:
-        order = db.session.get(Order, int(order_id))
-    elif order_number:
-        order = Order.query.filter_by(order_number=order_number).first()
+    try:
+        order = _resolve_order(order_id, order_number)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if not order:
         return jsonify({"error": "Order not found."}), 404
+
+    auth_err = _check_order_access(order)
+    if auth_err:
+        return auth_err
 
     try:
         payment = verify_and_capture_payment(
@@ -129,19 +153,18 @@ def submit_payment_reference():
     reference_id = (data.get("payment_reference") or data.get("razorpay_payment_id") or "").strip()
     note = (data.get("note") or "").strip()
 
-    order = None
-    if order_number:
-        order = Order.query.filter_by(order_number=order_number).first()
-    elif order_id:
-        order = db.session.get(Order, int(order_id))
+    try:
+        order = _resolve_order(order_id, order_number)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if not order:
         return jsonify({"error": "Order not found."}), 404
 
-    if order.user_id:
-        if not current_user.is_authenticated or (not current_user.is_admin and order.user_id != current_user.id):
-            return jsonify({"error": "Unauthorized access to order."}), 403
-    elif not order_number:
+    auth_err = _check_order_access(order)
+    if auth_err:
+        return auth_err
+    if not order.user_id and not order_number:
         return jsonify({"error": "Order number is required for guest payment reference submission."}), 400
 
     try:

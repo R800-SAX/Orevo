@@ -70,12 +70,12 @@ async function loadCustomers() {
   document.getElementById('custBody').innerHTML = res.customers.length ? res.customers.map(c => `
     <tr>
       <td class="font-mono small">${c.id}</td>
-      <td class="fw-semibold small">${c.full_name}</td>
+      <td class="fw-semibold small">${OREVO.esc(c.full_name)}</td>
       <td class="small">
-        <div>${c.email}</div>
+        <div>${OREVO.esc(c.email)}</div>
         <span class="badge rounded-0 ${c.is_email_verified ? 'bg-success' : 'bg-warning text-dark'}" style="font-size:10px;">${c.is_email_verified ? 'VERIFIED' : 'UNVERIFIED'}</span>
       </td>
-      <td class="font-mono small">${c.phone || '—'}${c.is_phone_verified ? ' <span class="badge bg-dark rounded-0" style="font-size:9px;">OK</span>' : ''}</td>
+      <td class="font-mono small">${OREVO.esc(c.phone || '—')}${c.is_phone_verified ? ' <span class="badge bg-dark rounded-0" style="font-size:9px;">OK</span>' : ''}</td>
       <td class="small">${(c.created_at || '').slice(0, 10)}</td>
       <td class="font-mono">${c.total_orders}</td>
       <td class="font-mono fw-semibold">${OREVO.formatINR(c.total_spending)}</td>
@@ -106,9 +106,9 @@ async function viewCustomer(id) {
       <div class="col-md-6">
         <div class="p-3 border bg-white h-100 small d-grid gap-1">
           <div class="eyebrow mb-1">ACCOUNT PROFILE</div>
-          <div><strong>Name:</strong> ${c.full_name}</div>
-          <div><strong>Email:</strong> ${c.email} (${c.is_email_verified ? 'Verified' : 'Unverified'})</div>
-          <div><strong>Phone:</strong> <span class="font-mono">${c.phone || 'Not provided'}</span> (${c.is_phone_verified ? 'Verified' : 'Unverified'})</div>
+          <div><strong>Name:</strong> ${OREVO.esc(c.full_name)}</div>
+          <div><strong>Email:</strong> ${OREVO.esc(c.email)} (${c.is_email_verified ? 'Verified' : 'Unverified'})</div>
+          <div><strong>Phone:</strong> <span class="font-mono">${OREVO.esc(c.phone || 'Not provided')}</span> (${c.is_phone_verified ? 'Verified' : 'Unverified'})</div>
           <div><strong>Joined:</strong> ${(c.created_at || '').slice(0, 16).replace('T', ' ')}</div>
           <div><strong>Total Orders:</strong> ${c.total_orders} · <strong>Total Spent:</strong> <span class="font-mono">${OREVO.formatINR(c.total_spending)}</span></div>
         </div>
@@ -116,7 +116,7 @@ async function viewCustomer(id) {
       <div class="col-md-6">
         <div class="p-3 border bg-white h-100 small">
           <div class="eyebrow mb-2">SAVED DELIVERY ADDRESSES</div>
-          ${addrs.length ? addrs.map(a => `<div class="mb-2 pb-2 border-bottom"><strong>${a.full_name}</strong> (${a.phone})${a.is_default ? ' <span class="badge bg-dark rounded-0">DEFAULT</span>' : ''}<br>${a.address_line}, ${a.city}, ${a.state} - <span class="font-mono">${a.pin_code}</span></div>`).join('') : '<div class="text-muted">No saved addresses.</div>'}
+          ${addrs.length ? addrs.map(a => `<div class="mb-2 pb-2 border-bottom"><strong>${OREVO.esc(a.full_name)}</strong> (${OREVO.esc(a.phone)})${a.is_default ? ' <span class="badge bg-dark rounded-0">DEFAULT</span>' : ''}<br>${OREVO.esc(a.address_line)}, ${OREVO.esc(a.city)}, ${OREVO.esc(a.state)} - <span class="font-mono">${OREVO.esc(a.pin_code)}</span></div>`).join('') : '<div class="text-muted">No saved addresses.</div>'}
         </div>
       </div>
     </div>

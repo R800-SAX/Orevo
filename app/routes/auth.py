@@ -46,6 +46,14 @@ def _merge_guest_cart_into_user(user: User, guest_token: str):
         if existing:
             max_qty = g_item.variant.stock_quantity if g_item.variant else existing.quantity + g_item.quantity
             existing.quantity = min(existing.quantity + g_item.quantity, max(max_qty, 1))
+            if not existing.selected_color and g_item.selected_color:
+                existing.selected_color = g_item.selected_color
+            if not existing.customization_details and g_item.customization_details:
+                existing.customization_details = g_item.customization_details
+            if not existing.custom_design_url and g_item.custom_design_url:
+                existing.custom_design_url = g_item.custom_design_url
+            if not existing.custom_order_id and g_item.custom_order_id:
+                existing.custom_order_id = g_item.custom_order_id
         else:
             g_item.cart_id = user_cart.id
     db.session.flush()

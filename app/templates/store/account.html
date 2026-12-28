@@ -421,9 +421,9 @@ function renderOrdersList() {
                 ${OREVO.mediaHTML(item.image_url, item.product_name, 'w-100 h-100', 'object-fit:cover;', true)}
               </div>
               <div>
-                <div class="fw-semibold">${item.product_name}</div>
-                <div class="text-muted font-mono">Size ${item.size}${item.color ? ' · ' + item.color : ''} × ${item.quantity}</div>
-                ${item.customization_details ? `<div class="text-muted fst-italic" style="font-size:12px;">Custom: ${item.customization_details}</div>` : ''}
+                <div class="fw-semibold">${OREVO.esc(item.product_name)}</div>
+                <div class="text-muted font-mono">Size ${OREVO.esc(item.size)}${item.color ? ' · ' + OREVO.esc(item.color) : ''} × ${item.quantity}</div>
+                ${item.customization_details ? `<div class="text-muted fst-italic" style="font-size:12px;">Custom: ${OREVO.esc(item.customization_details)}</div>` : ''}
               </div>
             </div>
             <div class="font-mono fw-semibold">${OREVO.formatINR(item.line_total)}</div>
@@ -542,20 +542,20 @@ async function openOrderDetail(orderId) {
       ${o.items.map(i => `
         <div class="d-flex justify-content-between py-2 border-bottom">
           <div>
-            <strong>${i.product_name}</strong> (${i.size}${i.color ? ' · ' + i.color : ''} × ${i.quantity})
-            ${i.customization_details ? `<div class="text-muted">Customization: ${i.customization_details}</div>` : ''}
-            ${i.custom_design_url ? `<div><a href="${i.custom_design_url}" target="_blank" class="text-decoration-underline">View Custom Design</a></div>` : ''}
+            <strong>${OREVO.esc(i.product_name)}</strong> (${OREVO.esc(i.size)}${i.color ? ' · ' + OREVO.esc(i.color) : ''} × ${i.quantity})
+            ${i.customization_details ? `<div class="text-muted">Customization: ${OREVO.esc(i.customization_details)}</div>` : ''}
+            ${i.custom_design_url ? `<div><a href="${OREVO.esc(i.custom_design_url)}" target="_blank" class="text-decoration-underline">View Custom Design</a></div>` : ''}
           </div>
           <div class="font-mono">${OREVO.formatINR(i.line_total)}</div>
         </div>
       `).join('')}
       <div class="d-flex justify-content-between pt-2"><span>Subtotal</span><span class="font-mono">${OREVO.formatINR(o.subtotal)}</span></div>
-      ${o.discount_amount > 0 ? `<div class="d-flex justify-content-between text-success"><span>Discount (${o.coupon_code || ''})</span><span class="font-mono">-${OREVO.formatINR(o.discount_amount)}</span></div>` : ''}
+      ${o.discount_amount > 0 ? `<div class="d-flex justify-content-between text-success"><span>Discount (${OREVO.esc(o.coupon_code)})</span><span class="font-mono">-${OREVO.formatINR(o.discount_amount)}</span></div>` : ''}
       <div class="d-flex justify-content-between"><span>Shipping</span><span class="font-mono">${o.shipping_charges === 0 ? 'FREE' : OREVO.formatINR(o.shipping_charges)}</span></div>
       <div class="d-flex justify-content-between fw-bold border-top pt-2 mt-1"><span>Total</span><span class="font-mono">${OREVO.formatINR(o.total_amount)}</span></div>
     </div>
     <div class="small text-muted mb-3">
-      <strong>Shipping Address:</strong> ${o.full_name}, ${o.shipping_address}, ${o.city}, ${o.state} - ${o.pin_code} · ${o.phone}
+      <strong>Shipping Address:</strong> ${OREVO.esc(o.full_name)}, ${OREVO.esc(o.shipping_address)}, ${OREVO.esc(o.city)}, ${OREVO.esc(o.state)} - ${OREVO.esc(o.pin_code)} · ${OREVO.esc(o.phone)}
     </div>
     <a href="/order-confirmation/${o.order_number}" class="btn btn-orevo-outline btn-sm">OPEN FULL RECEIPT</a>
   `;

@@ -81,17 +81,17 @@ document.getElementById('trackOrderForm').addEventListener('submit', async (e) =
     out.innerHTML = `
       <div class="p-3 border bg-white">
         <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="font-mono fw-bold">${o.order_number}</span>
-          <span class="badge bg-dark rounded-0 text-uppercase">${o.order_status_label || o.order_status}</span>
+          <span class="font-mono fw-bold">${OREVO.esc(o.order_number)}</span>
+          <span class="badge bg-dark rounded-0 text-uppercase">${OREVO.esc(o.order_status_label || o.order_status)}</span>
         </div>
-        <div class="small text-muted mb-2">Payment: ${o.payment_method} (${o.payment_status.toUpperCase()}) · Total: <strong class="font-mono text-dark">${OREVO.formatINR(o.total_amount)}</strong></div>
-        ${o.estimated_delivery ? `<div class="small text-muted mb-2">Estimated Delivery: <strong class="text-dark">${o.estimated_delivery}</strong></div>` : ''}
+        <div class="small text-muted mb-2">Payment: ${OREVO.esc(o.payment_method)} (${OREVO.esc(o.payment_status.toUpperCase())}) · Total: <strong class="font-mono text-dark">${OREVO.formatINR(o.total_amount)}</strong></div>
+        ${o.estimated_delivery ? `<div class="small text-muted mb-2">Estimated Delivery: <strong class="text-dark">${OREVO.esc(o.estimated_delivery)}</strong></div>` : ''}
         <div class="small border-top pt-2">
-          ${o.items.map(i => `<div>${i.product_name} (${i.size}${i.color ? ' · ' + i.color : ''} × ${i.quantity})${i.customization_details ? ` — <span class="text-muted">${i.customization_details}</span>` : ''}</div>`).join('')}
+          ${o.items.map(i => `<div>${OREVO.esc(i.product_name)} (${OREVO.esc(i.size)}${i.color ? ' · ' + OREVO.esc(i.color) : ''} × ${i.quantity})${i.customization_details ? ` — <span class="text-muted">${OREVO.esc(i.customization_details)}</span>` : ''}</div>`).join('')}
         </div>
       </div>`;
   } catch (err) {
-    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${err.message}</div>`;
+    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${OREVO.esc(err.message)}</div>`;
   }
 });
 
@@ -108,8 +108,8 @@ document.getElementById('trackEnquiryForm').addEventListener('submit', async (e)
     const ms = res.milestones || [];
     const previewsHtml = (enq.front_preview_url || enq.back_preview_url) ? `
       <div class="row g-2 my-3">
-        ${enq.front_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${enq.front_preview_url}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">FRONT</div></div></div>` : ''}
-        ${enq.back_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${enq.back_preview_url}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">BACK</div></div></div>` : ''}
+        ${enq.front_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${OREVO.esc(enq.front_preview_url)}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">FRONT</div></div></div>` : ''}
+        ${enq.back_preview_url ? `<div class="col-6"><div class="border p-2 bg-light text-center"><img src="${OREVO.esc(enq.back_preview_url)}" class="w-100" style="max-height:180px;object-fit:contain;"><div class="font-mono small mt-1">BACK</div></div></div>` : ''}
       </div>` : '';
 
     out.innerHTML = `
@@ -117,32 +117,32 @@ document.getElementById('trackEnquiryForm').addEventListener('submit', async (e)
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
           <div>
             <div class="eyebrow">REFERENCE ID</div>
-            <div class="font-mono fw-bold">${enq.reference_number}</div>
+            <div class="font-mono fw-bold">${OREVO.esc(enq.reference_number)}</div>
           </div>
-          <span class="badge bg-dark rounded-0 text-uppercase">${enq.status}</span>
+          <span class="badge bg-dark rounded-0 text-uppercase">${OREVO.esc(enq.status)}</span>
         </div>
         <div class="small text-muted mb-3">
           ${res.type === 'custom'
-            ? `${enq.tshirt_type} · ${enq.tshirt_color} · Size ${enq.size} × ${enq.quantity} (${enq.print_placement})`
-            : `${enq.organization_name} · ${enq.tshirt_type} × ${enq.total_quantity}`}
+            ? `${OREVO.esc(enq.tshirt_type)} · ${OREVO.esc(enq.tshirt_color)} · Size ${OREVO.esc(enq.size)} × ${enq.quantity} (${OREVO.esc(enq.print_placement)})`
+            : `${OREVO.esc(enq.organization_name)} · ${OREVO.esc(enq.tshirt_type)} × ${enq.total_quantity}`}
         </div>
-        ${enq.estimated_quotation !== null ? `<div class="p-2 bg-light border small mb-3"><strong>Estimated Quotation:</strong> <span class="font-mono fw-bold">${OREVO.formatINR(enq.estimated_quotation)}</span>${enq.quotation_notes ? `<div class="text-muted mt-1">${enq.quotation_notes}</div>` : ''}</div>` : ''}
+        ${enq.estimated_quotation !== null ? `<div class="p-2 bg-light border small mb-3"><strong>Estimated Quotation:</strong> <span class="font-mono fw-bold">${OREVO.formatINR(enq.estimated_quotation)}</span>${enq.quotation_notes ? `<div class="text-muted mt-1">${OREVO.esc(enq.quotation_notes)}</div>` : ''}</div>` : ''}
         ${previewsHtml}
         <div class="eyebrow text-dark mt-3 mb-2">PROGRESS TIMELINE</div>
         <div class="d-grid gap-2">
           ${ms.map(m => `
             <div class="d-flex justify-content-between align-items-center p-2 border ${m.state==='done'?'bg-light':''}">
               <div>
-                <div class="small fw-semibold">${m.label}</div>
-                <div class="small text-muted">${m.detail}</div>
+                <div class="small fw-semibold">${OREVO.esc(m.label)}</div>
+                <div class="small text-muted">${OREVO.esc(m.detail)}</div>
               </div>
-              <span class="badge rounded-0 ${m.state==='done'?'bg-success':(m.state==='active'?'bg-dark':(m.state==='rejected'?'bg-danger':'bg-secondary'))}">${m.state.toUpperCase()}</span>
+              <span class="badge rounded-0 ${m.state==='done'?'bg-success':(m.state==='active'?'bg-dark':(m.state==='rejected'?'bg-danger':'bg-secondary'))}">${OREVO.esc(m.state.toUpperCase())}</span>
             </div>
           `).join('')}
         </div>
       </div>`;
   } catch (err) {
-    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${err.message}</div>`;
+    out.innerHTML = `<div class="alert alert-danger rounded-0 small">${OREVO.esc(err.message)}</div>`;
   }
 });
 </script>

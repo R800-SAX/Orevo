@@ -93,17 +93,31 @@ def add_to_cart():
     product_id = data.get("product_id")
     variant_id = data.get("variant_id")
     size = (data.get("size") or "").strip().upper()
-    quantity = int(data.get("quantity") or 1)
+    try:
+        quantity = int(data.get("quantity") if data.get("quantity") not in (None, "") else 1)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Quantity must be a valid integer."}), 400
 
     if quantity < 1 or quantity > 20:
         return jsonify({"error": "Quantity must be between 1 and 20."}), 400
 
     if variant_id:
-        variant = db.session.get(ProductVariant, int(variant_id))
+        try:
+            vid = int(variant_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid variant_id."}), 400
+        variant = db.session.get(ProductVariant, vid)
         product = variant.product if variant else None
+        if product and product.status != "active":
+            product = None
+            variant = None
     elif product_id and size:
-        product = Product.query.filter_by(id=int(product_id), status="active").first()
-        variant = ProductVariant.query.filter_by(product_id=int(product_id), size=size).first() if product else None
+        try:
+            pid = int(product_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid product_id."}), 400
+        product = Product.query.filter_by(id=pid, status="active").first()
+        variant = ProductVariant.query.filter_by(product_id=pid, size=size).first() if product else None
     else:
         return jsonify({"error": "Please select a product and size."}), 400
 
@@ -129,6 +143,13 @@ def add_to_cart():
             }
         ), 400
 
+    parsed_custom_order_id = None
+    if custom_order_id not in (None, ""):
+        try:
+            parsed_custom_order_id = int(custom_order_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid custom_order_id."}), 400
+
     if existing:
         existing.quantity = target_qty
         if selected_color:
@@ -137,8 +158,8 @@ def add_to_cart():
             existing.customization_details = customization_details
         if custom_design_url:
             existing.custom_design_url = custom_design_url
-        if custom_order_id:
-            existing.custom_order_id = int(custom_order_id)
+        if parsed_custom_order_id is not None:
+            existing.custom_order_id = parsed_custom_order_id
     else:
         db.session.add(
             CartItem(
@@ -149,7 +170,7 @@ def add_to_cart():
                 selected_color=selected_color,
                 customization_details=customization_details,
                 custom_design_url=custom_design_url,
-                custom_order_id=int(custom_order_id) if custom_order_id else None,
+                custom_order_id=parsed_custom_order_id,
             )
         )
 
@@ -164,7 +185,10 @@ def add_to_cart():
 @cart_bp.route("/cart/update/<int:item_id>", methods=["PUT"])
 def update_cart_item(item_id):
     data = request.get_json(silent=True) or {}
-    quantity = int(data.get("quantity") or 0)
+    try:
+        quantity = int(data.get("quantity") if data.get("quantity") not in (None, "") else 0)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Quantity must be a valid integer."}), 400
 
     cart, _ = get_or_create_cart(create_if_missing=False)
     if not cart:
@@ -241,8 +265,12 @@ def add_to_wishlist():
     product_id = data.get("product_id")
     if not product_id:
         return jsonify({"error": "product_id is required."}), 400
+    try:
+        pid = int(product_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid product_id."}), 400
 
-    product = Product.query.filter_by(id=int(product_id), status="active").first()
+    product = Product.query.filter_by(id=pid, status="active").first()
     if not product:
         return jsonify({"error": "Product not found."}), 404
 

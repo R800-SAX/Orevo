@@ -224,12 +224,12 @@ async function loadProductReviews() {
     box.innerHTML = res.reviews.length ? res.reviews.map(r => `
       <div class="surface-card">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <div class="font-mono fw-bold small">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} <span class="ms-2">${r.title || ''}</span></div>
+          <div class="font-mono fw-bold small">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)} <span class="ms-2">${OREVO.esc(r.title)}</span></div>
           ${r.is_verified_purchase ? '<span class="badge bg-dark rounded-0" style="font-size:10px;">VERIFIED BUYER</span>' : ''}
         </div>
-        <p class="small text-muted mb-2">${r.comment}</p>
-        <div class="font-mono text-muted" style="font-size:11px;">${r.reviewer_name} · ${(r.created_at || '').slice(0, 10)}</div>
-        ${r.admin_reply ? `<div class="mt-2 p-2 bg-light border-start border-dark border-2 small"><strong>OREVO Studio:</strong> ${r.admin_reply}</div>` : ''}
+        <p class="small text-muted mb-2">${OREVO.esc(r.comment)}</p>
+        <div class="font-mono text-muted" style="font-size:11px;">${OREVO.esc(r.reviewer_name)} · ${OREVO.esc((r.created_at || '').slice(0, 10))}</div>
+        ${r.admin_reply ? `<div class="mt-2 p-2 bg-light border-start border-dark border-2 small"><strong>OREVO Studio:</strong> ${OREVO.esc(r.admin_reply)}</div>` : ''}
       </div>
     `).join('') : '<div class="surface-card text-muted small">No customer reviews yet.</div>';
   } catch (e) {}

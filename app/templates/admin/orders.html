@@ -91,19 +91,19 @@ async function loadOrders() {
       : '';
     return `
     <tr>
-      <td class="font-mono small fw-bold">${o.order_number}${o.custom_order_ref ? `<div class="text-muted" style="font-size:10px;">${o.custom_order_ref}</div>` : ''}</td>
+      <td class="font-mono small fw-bold">${OREVO.esc(o.order_number)}${o.custom_order_ref ? `<div class="text-muted" style="font-size:10px;">${OREVO.esc(o.custom_order_ref)}</div>` : ''}</td>
       <td class="small">${(o.created_at || '').slice(0, 10)}</td>
       <td class="small">
-        <div class="fw-semibold">${o.full_name}</div>
-        <div class="text-muted">${o.email}</div>
-        <div class="text-muted font-mono" style="font-size:11px;">${o.phone}${o.whatsapp_consent ? ' · WA OK' : ''}</div>
+        <div class="fw-semibold">${OREVO.esc(o.full_name)}</div>
+        <div class="text-muted">${OREVO.esc(o.email)}</div>
+        <div class="text-muted font-mono" style="font-size:11px;">${OREVO.esc(o.phone)}${o.whatsapp_consent ? ' · WA OK' : ''}</div>
       </td>
-      <td class="small">${o.items.map(i => `<div>${i.product_name} <span class="text-muted">(${i.size}${i.color ? ', ' + i.color : ''} × ${i.quantity})</span>${i.customization_details ? `<div class="text-muted fst-italic" style="font-size:11px;">${i.customization_details}</div>` : ''}</div>`).join('')}</td>
+      <td class="small">${o.items.map(i => `<div>${OREVO.esc(i.product_name)} <span class="text-muted">(${OREVO.esc(i.size)}${i.color ? ', ' + OREVO.esc(i.color) : ''} × ${i.quantity})</span>${i.customization_details ? `<div class="text-muted fst-italic" style="font-size:11px;">${OREVO.esc(i.customization_details)}</div>` : ''}</div>`).join('')}</td>
       <td class="font-mono fw-semibold">${OREVO.formatINR(o.total_amount)}</td>
       <td class="small">
         <div class="d-flex align-items-center gap-1 mb-1">
-          <span class="badge bg-secondary rounded-0">${o.payment_method}</span>
-          ${latestPay ? `<span class="text-muted" style="font-size:11px;">${latestPay.payment_gateway}</span>` : ''}
+          <span class="badge bg-secondary rounded-0">${OREVO.esc(o.payment_method)}</span>
+          ${latestPay ? `<span class="text-muted" style="font-size:11px;">${OREVO.esc(latestPay.payment_gateway)}</span>` : ''}
         </div>
         <select id="ps_${o.id}" class="form-select form-select-sm orevo-select">
           ${['pending','paid','failed','refunded'].map(ps => `<option value="${ps}" ${o.payment_status===ps?'selected':''}>${ps.toUpperCase()}</option>`).join('')}
@@ -121,7 +121,7 @@ async function loadOrders() {
         ${(o.customer_reviews && o.customer_reviews.length) ? o.customer_reviews.map(cr => `
           <div class="mb-1">
             <span class="font-mono fw-bold text-dark">★ ${cr.rating}/5</span>
-            <div class="text-muted text-truncate" style="max-width:160px;" title="${(cr.comment || '').replace(/"/g, '&quot;')}">${cr.comment}</div>
+            <div class="text-muted text-truncate" style="max-width:160px;" title="${OREVO.esc(cr.comment)}">${OREVO.esc(cr.comment)}</div>
           </div>
         `).join('') : '<span class="text-muted">—</span>'}
       </td>

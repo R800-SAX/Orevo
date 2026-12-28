@@ -38,6 +38,15 @@ window.OREVO = (() => {
     }, 3200);
   }
 
+  function esc(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function comingSoonHTML(compact = false, extraStyle = '') {
     const cls = compact ? 'orevo-coming-soon orevo-coming-soon--compact' : 'orevo-coming-soon';
     const topLabel = compact ? '' : '<span class="orevo-coming-soon__eyebrow">OREVO — FIRST DROP</span>';
@@ -55,7 +64,7 @@ window.OREVO = (() => {
     if (!src) {
       return comingSoonHTML(compact, style);
     }
-    return `<img src="${src}" alt="${alt || ''}" class="${imgClass}" ${style ? `style="${style}"` : ''} onerror="OREVO.handleImgError(this, ${compact ? 'true' : 'false'})">`;
+    return `<img src="${esc(src)}" alt="${esc(alt)}" class="${imgClass}" ${style ? `style="${style}"` : ''} onerror="OREVO.handleImgError(this, ${compact ? 'true' : 'false'})">`;
   }
 
   function handleImgError(imgEl, compact = false) {
@@ -106,8 +115,8 @@ window.OREVO = (() => {
           ${mediaHTML(item.image_url, item.product_name, 'w-100 h-100', 'object-fit:cover;', true)}
         </div>
         <div class="flex-grow-1">
-          <div class="fw-semibold small">${item.product_name}</div>
-          <div class="text-muted small font-mono">SIZE: ${item.size} · ${formatINR(item.unit_price)}</div>
+          <div class="fw-semibold small">${esc(item.product_name)}</div>
+          <div class="text-muted small font-mono">SIZE: ${esc(item.size)} · ${formatINR(item.unit_price)}</div>
           <div class="d-flex align-items-center justify-content-between mt-2">
             <div class="btn-group btn-group-sm" role="group">
               <button class="btn btn-outline-dark rounded-0" onclick="OREVO.updateQty(${item.id}, ${item.quantity - 1})">-</button>
@@ -258,5 +267,5 @@ window.OREVO = (() => {
     });
   });
 
-  return { api, toast, formatINR, comingSoonHTML, mediaHTML, handleImgError, refreshBag, addToCart, updateQty, removeItem, addToWishlist, logout };
+  return { api, esc, toast, formatINR, comingSoonHTML, mediaHTML, handleImgError, refreshBag, addToCart, updateQty, removeItem, addToWishlist, logout };
 })();

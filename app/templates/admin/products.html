@@ -85,16 +85,16 @@ async function openReviewsModal(prodId, keepOpen = false) {
   document.getElementById('prModalBody').innerHTML = revs.length ? revs.map(r => `
     <div class="p-3 border bg-white mb-3 small">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <span class="font-mono fw-bold">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)} · ${r.reviewer_name} (${r.reviewer_email})</span>
+        <span class="font-mono fw-bold">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)} · ${OREVO.esc(r.reviewer_name)} (${OREVO.esc(r.reviewer_email)})</span>
         <div class="d-flex gap-1">
           <span class="badge rounded-0 ${r.is_approved ? 'bg-success' : 'bg-secondary'}">${r.is_approved ? 'APPROVED' : 'HIDDEN'}</span>
           ${r.is_verified_purchase ? '<span class="badge bg-dark rounded-0">VERIFIED</span>' : ''}
         </div>
       </div>
-      ${r.title ? `<div class="fw-semibold mb-1">${r.title}</div>` : ''}
-      <p class="text-muted mb-2">${r.comment}</p>
+      ${r.title ? `<div class="fw-semibold mb-1">${OREVO.esc(r.title)}</div>` : ''}
+      <p class="text-muted mb-2">${OREVO.esc(r.comment)}</p>
       <div class="input-group input-group-sm mb-2">
-        <input type="text" id="reply_${r.id}" value="${(r.admin_reply || '').replace(/"/g, '&quot;')}" placeholder="Write studio reply..." class="form-control orevo-input">
+        <input type="text" id="reply_${r.id}" value="${OREVO.esc(r.admin_reply)}" placeholder="Write studio reply..." class="form-control orevo-input">
         <button class="btn btn-orevo" onclick="saveReviewMod(${r.id}, ${prodId}, ${r.is_approved})">Save Reply</button>
       </div>
       <div class="d-flex gap-2">

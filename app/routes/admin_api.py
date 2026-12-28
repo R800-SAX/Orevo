@@ -1,7 +1,7 @@
 import json
 import uuid
 from datetime import datetime, date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from flask import Blueprint, request, jsonify, send_file, current_app
 from flask_login import login_required, current_user
 from app.extensions import db
@@ -49,6 +49,33 @@ from app.services.google_sheets_service import (
 from app.utils.security import admin_required, slugify, save_uploaded_image, log_audit
 
 admin_api_bp = Blueprint("admin_api", __name__, url_prefix="/api/admin")
+
+
+def _parse_int(val, field: str, default=None):
+    if val in (None, "", "null"):
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a valid integer.")
+
+
+def _parse_decimal(val, field: str, default=None):
+    if val in (None, "", "null"):
+        return default
+    try:
+        return Decimal(str(val))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"{field} must be a valid number.")
+
+
+def _parse_date(val, field: str):
+    if not val:
+        return None
+    try:
+        return datetime.strptime(str(val).strip(), "%Y-%m-%d")
+    except ValueError:
+        raise ValueError(f"{field} must be in YYYY-MM-DD format.")
 
 EXPENSE_CATEGORIES = [
     "Raw Materials",
@@ -120,8 +147,12 @@ def integrations_status():
 def analytics_data():
     start_str = request.args.get("start_date")
     end_str = request.args.get("end_date")
-    start_dt = datetime.strptime(start_str, "%Y-%m-%d") if start_str else None
-    end_dt = datetime.strptime(end_str, "%Y-%m-%d").replace(hour=23, minute=59, second=59) if end_str else None
+    try:
+        start_dt = _parse_date(start_str, "start_date")
+        end_dt_raw = _parse_date(end_str, "end_date")
+        end_dt = end_dt_raw.replace(hour=23, minute=59, second=59) if end_dt_raw else None
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify(
         {
             "summary": get_financial_summary(start_date=start_dt, end_date=end_dt),
@@ -162,14 +193,17 @@ def admin_create_product():
 
     name = (form_data.get("name") or "").strip()
     sku = (form_data.get("sku") or "").strip().upper()
-    category_id = form_data.get("category_id")
     description = (form_data.get("description") or "").strip()
     fabric_details = (form_data.get("fabric_details") or "").strip() or None
     color = (form_data.get("color") or "").strip() or None
-    cost_price = Decimal(str(form_data.get("cost_price") or "0"))
-    selling_price = Decimal(str(form_data.get("selling_price") or "0"))
-    discount_raw = form_data.get("discount_price")
-    discount_price = Decimal(str(discount_raw)) if discount_raw not in (None, "", "null") else None
+    try:
+        category_id = _parse_int(form_data.get("category_id"), "category_id")
+        cost_price = _parse_decimal(form_data.get("cost_price"), "cost_price", Decimal("0"))
+        selling_price = _parse_decimal(form_data.get("selling_price"), "selling_price", Decimal("0"))
+        discount_price = _parse_decimal(form_data.get("discount_price"), "discount_price", None)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     status = (form_data.get("status") or "active").strip().lower()
     is_featured = str(form_data.get("is_featured", "")).lower() in ("true", "1", "yes", "on")
     is_bestseller = str(form_data.get("is_bestseller", "")).lower() in ("true", "1", "yes", "on")
@@ -177,6 +211,8 @@ def admin_create_product():
 
     if not name or not sku or not category_id or selling_price <= 0:
         return jsonify({"error": "Product name, SKU, category, and selling price (> 0) are required."}), 400
+    if not db.session.get(Category, category_id):
+        return jsonify({"error": "Selected category does not exist."}), 400
     if Product.query.filter_by(sku=sku).first():
         return jsonify({"error": f"SKU '{sku}' already exists."}), 409
 
@@ -187,8 +223,20 @@ def admin_create_product():
         slug = f"{base_slug}-{counter}"
         counter += 1
 
+    # Handle variants (S, M, L, XL, XXL)
+    standard_sizes = current_app.config.get("STANDARD_SIZES", ["S", "M", "L", "XL", "XXL"])
+    try:
+        if isinstance(raw_variants, list):
+            variants_map = {str(v.get("size", "")).upper(): _parse_int(v.get("stock_quantity"), "stock_quantity", 0) for v in raw_variants}
+        elif isinstance(raw_variants, dict):
+            variants_map = {str(k).upper(): _parse_int(v, f"stock[{k}]", 0) for k, v in raw_variants.items()}
+        else:
+            variants_map = {}
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     product = Product(
-        category_id=int(category_id),
+        category_id=category_id,
         name=name,
         slug=slug,
         sku=sku,
@@ -205,15 +253,6 @@ def admin_create_product():
     )
     db.session.add(product)
     db.session.flush()
-
-    # Handle variants (S, M, L, XL, XXL)
-    standard_sizes = current_app.config.get("STANDARD_SIZES", ["S", "M", "L", "XL", "XXL"])
-    if isinstance(raw_variants, list):
-        variants_map = {str(v.get("size", "")).upper(): int(v.get("stock_quantity", 0)) for v in raw_variants}
-    elif isinstance(raw_variants, dict):
-        variants_map = {str(k).upper(): int(v) for k, v in raw_variants.items()}
-    else:
-        variants_map = {}
 
     for size in standard_sizes:
         qty = max(0, variants_map.get(size, 0))
@@ -290,61 +329,67 @@ def admin_update_product(product_id):
         uploaded_files = []
         image_urls_input = data.get("image_urls")
 
-    if "name" in data and data["name"]:
-        product.name = data["name"].strip()
-    if "category_id" in data and data["category_id"]:
-        product.category_id = int(data["category_id"])
-    if "description" in data:
-        product.description = (data["description"] or "").strip()
-    if "fabric_details" in data:
-        product.fabric_details = (data["fabric_details"] or "").strip() or None
-    if "color" in data:
-        product.color = (data["color"] or "").strip() or None
-    if "cost_price" in data and data["cost_price"] not in (None, ""):
-        product.cost_price = Decimal(str(data["cost_price"]))
-    if "selling_price" in data and data["selling_price"] not in (None, ""):
-        product.selling_price = Decimal(str(data["selling_price"]))
-    if "discount_price" in data:
-        val = data["discount_price"]
-        product.discount_price = Decimal(str(val)) if val not in (None, "", "null") else None
-    if "status" in data and data["status"] in ("active", "draft", "archived"):
-        product.status = data["status"]
-    if "is_featured" in data:
-        product.is_featured = str(data["is_featured"]).lower() in ("true", "1", "yes", "on")
-    if "is_bestseller" in data:
-        product.is_bestseller = str(data["is_bestseller"]).lower() in ("true", "1", "yes", "on")
-    if "is_new_arrival" in data:
-        product.is_new_arrival = str(data["is_new_arrival"]).lower() in ("true", "1", "yes", "on")
+    try:
+        if "name" in data and data["name"]:
+            product.name = data["name"].strip()
+        if "category_id" in data and data["category_id"] not in (None, ""):
+            cid = _parse_int(data["category_id"], "category_id")
+            if not db.session.get(Category, cid):
+                return jsonify({"error": "Selected category does not exist."}), 400
+            product.category_id = cid
+        if "description" in data:
+            product.description = (data["description"] or "").strip()
+        if "fabric_details" in data:
+            product.fabric_details = (data["fabric_details"] or "").strip() or None
+        if "color" in data:
+            product.color = (data["color"] or "").strip() or None
+        if "cost_price" in data and data["cost_price"] not in (None, ""):
+            product.cost_price = _parse_decimal(data["cost_price"], "cost_price")
+        if "selling_price" in data and data["selling_price"] not in (None, ""):
+            product.selling_price = _parse_decimal(data["selling_price"], "selling_price")
+        if "discount_price" in data:
+            product.discount_price = _parse_decimal(data["discount_price"], "discount_price", None)
+        if "status" in data and data["status"] in ("active", "draft", "archived"):
+            product.status = data["status"]
+        if "is_featured" in data:
+            product.is_featured = str(data["is_featured"]).lower() in ("true", "1", "yes", "on")
+        if "is_bestseller" in data:
+            product.is_bestseller = str(data["is_bestseller"]).lower() in ("true", "1", "yes", "on")
+        if "is_new_arrival" in data:
+            product.is_new_arrival = str(data["is_new_arrival"]).lower() in ("true", "1", "yes", "on")
 
-    # Update size-wise stock if supplied
-    if raw_variants is not None:
-        if isinstance(raw_variants, list):
-            v_map = {str(v["size"]).upper(): int(v["stock_quantity"]) for v in raw_variants if "size" in v}
-        elif isinstance(raw_variants, dict):
-            v_map = {str(k).upper(): int(v) for k, v in raw_variants.items()}
-        else:
-            v_map = {}
-
-        for size, new_qty in v_map.items():
-            variant = ProductVariant.query.filter_by(product_id=product.id, size=size).first()
-            if variant:
-                diff = max(0, new_qty) - variant.stock_quantity
-                if diff != 0:
-                    adjust_variant_stock(
-                        variant_id=variant.id,
-                        quantity_change=diff,
-                        change_type="adjustment",
-                        reference_note="Admin product update",
-                        user_id=current_user.id,
-                    )
+        # Update size-wise stock if supplied
+        if raw_variants is not None:
+            if isinstance(raw_variants, list):
+                v_map = {str(v["size"]).upper(): _parse_int(v["stock_quantity"], "stock_quantity", 0) for v in raw_variants if "size" in v}
+            elif isinstance(raw_variants, dict):
+                v_map = {str(k).upper(): _parse_int(v, f"stock[{k}]", 0) for k, v in raw_variants.items()}
             else:
-                v = ProductVariant(
-                    product_id=product.id,
-                    size=size,
-                    sku=f"{product.sku}-{size}",
-                    stock_quantity=max(0, new_qty),
-                )
-                db.session.add(v)
+                v_map = {}
+
+            for size, new_qty in v_map.items():
+                variant = ProductVariant.query.filter_by(product_id=product.id, size=size).first()
+                if variant:
+                    diff = max(0, new_qty) - variant.stock_quantity
+                    if diff != 0:
+                        adjust_variant_stock(
+                            variant_id=variant.id,
+                            quantity_change=diff,
+                            change_type="adjustment",
+                            reference_note="Admin product update",
+                            user_id=current_user.id,
+                        )
+                else:
+                    v = ProductVariant(
+                        product_id=product.id,
+                        size=size,
+                        sku=f"{product.sku}-{size}",
+                        stock_quantity=max(0, new_qty),
+                    )
+                    db.session.add(v)
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
 
     # Append new uploaded files if any
     next_order = len(product.images)
@@ -446,12 +491,17 @@ def admin_create_category():
     if Category.query.filter((Category.name == name) | (Category.slug == slug)).first():
         return jsonify({"error": "Category already exists."}), 409
 
+    try:
+        display_order = _parse_int(data.get("display_order"), "display_order", 0)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     cat = Category(
         name=name,
         slug=slug,
         description=(data.get("description") or "").strip() or None,
         image_url=(data.get("image_url") or "").strip() or None,
-        display_order=int(data.get("display_order") or 0),
+        display_order=display_order,
         is_active=bool(data.get("is_active", True)),
     )
     db.session.add(cat)
@@ -472,7 +522,10 @@ def admin_update_category(category_id):
     if "description" in data:
         cat.description = (data["description"] or "").strip() or None
     if "display_order" in data:
-        cat.display_order = int(data["display_order"] or 0)
+        try:
+            cat.display_order = _parse_int(data["display_order"], "display_order", 0)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     if "is_active" in data:
         cat.is_active = bool(data["is_active"])
     db.session.commit()
@@ -772,17 +825,21 @@ def admin_inventory():
 @admin_required
 def admin_adjust_inventory():
     data = request.get_json(silent=True) or {}
-    variant_id = data.get("variant_id")
-    quantity_change = int(data.get("quantity_change") or 0)
+    try:
+        vid = _parse_int(data.get("variant_id"), "variant_id")
+        quantity_change = _parse_int(data.get("quantity_change"), "quantity_change", 0)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
     change_type = (data.get("change_type") or ("restock" if quantity_change > 0 else "adjustment")).strip()
     note = (data.get("note") or "Manual inventory adjustment").strip()
 
-    if not variant_id or quantity_change == 0:
+    if not vid or quantity_change == 0:
         return jsonify({"error": "variant_id and non-zero quantity_change are required."}), 400
 
     try:
         variant = adjust_variant_stock(
-            variant_id=int(variant_id),
+            variant_id=vid,
             quantity_change=quantity_change,
             change_type=change_type,
             reference_note=note,
@@ -814,7 +871,14 @@ def admin_create_coupon():
     data = request.get_json(silent=True) or {}
     code = (data.get("code") or "").strip().upper()
     discount_type = (data.get("discount_type") or "percent").strip().lower()
-    discount_value = Decimal(str(data.get("discount_value") or "0"))
+    try:
+        discount_value = _parse_decimal(data.get("discount_value"), "discount_value", Decimal("0"))
+        min_order_amount = _parse_decimal(data.get("min_order_amount"), "min_order_amount", Decimal("0"))
+        max_discount_amount = _parse_decimal(data.get("max_discount_amount"), "max_discount_amount", None)
+        usage_limit = _parse_int(data.get("usage_limit"), "usage_limit", None)
+        valid_until = _parse_date(data.get("valid_until"), "valid_until")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if not code or discount_value <= 0 or discount_type not in ("percent", "flat"):
         return jsonify({"error": "Valid coupon code, type (percent/flat), and value (>0) are required."}), 400
@@ -826,10 +890,10 @@ def admin_create_coupon():
         description=(data.get("description") or "").strip() or None,
         discount_type=discount_type,
         discount_value=discount_value,
-        min_order_amount=Decimal(str(data.get("min_order_amount") or "0")),
-        max_discount_amount=Decimal(str(data["max_discount_amount"])) if data.get("max_discount_amount") not in (None, "") else None,
-        usage_limit=int(data["usage_limit"]) if data.get("usage_limit") not in (None, "") else None,
-        valid_until=datetime.strptime(data["valid_until"], "%Y-%m-%d") if data.get("valid_until") else None,
+        min_order_amount=min_order_amount,
+        max_discount_amount=max_discount_amount,
+        usage_limit=usage_limit,
+        valid_until=valid_until,
         is_active=bool(data.get("is_active", True)),
     )
     db.session.add(coupon)
@@ -847,10 +911,13 @@ def admin_update_coupon(coupon_id):
     data = request.get_json(silent=True) or {}
     if "description" in data:
         coupon.description = data["description"]
-    if "discount_value" in data:
-        coupon.discount_value = Decimal(str(data["discount_value"]))
-    if "min_order_amount" in data:
-        coupon.min_order_amount = Decimal(str(data["min_order_amount"]))
+    try:
+        if "discount_value" in data:
+            coupon.discount_value = _parse_decimal(data["discount_value"], "discount_value")
+        if "min_order_amount" in data:
+            coupon.min_order_amount = _parse_decimal(data["min_order_amount"], "min_order_amount")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if "is_active" in data:
         coupon.is_active = bool(data["is_active"])
     db.session.commit()
@@ -882,10 +949,13 @@ def admin_list_expenses():
     query = Expense.query
     if category:
         query = query.filter_by(category=category)
-    if start_str:
-        query = query.filter(Expense.expense_date >= datetime.strptime(start_str, "%Y-%m-%d").date())
-    if end_str:
-        query = query.filter(Expense.expense_date <= datetime.strptime(end_str, "%Y-%m-%d").date())
+    try:
+        if start_str:
+            query = query.filter(Expense.expense_date >= _parse_date(start_str, "start_date").date())
+        if end_str:
+            query = query.filter(Expense.expense_date <= _parse_date(end_str, "end_date").date())
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     expenses = query.order_by(Expense.expense_date.desc(), Expense.id.desc()).all()
     total = float(sum((e.amount for e in expenses), Decimal("0.00")))
@@ -905,9 +975,12 @@ def admin_create_expense():
     data = request.get_json(silent=True) or {}
     category = (data.get("category") or "").strip()
     description = (data.get("description") or "").strip()
-    amount = Decimal(str(data.get("amount") or "0"))
     date_str = (data.get("expense_date") or "").strip()
-    expense_date = datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else date.today()
+    try:
+        amount = _parse_decimal(data.get("amount"), "amount", Decimal("0"))
+        expense_date = _parse_date(date_str, "expense_date").date() if date_str else date.today()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     if not category or not description or amount <= 0:
         return jsonify({"error": "Expense category, description, and amount (> 0) are required."}), 400
@@ -946,10 +1019,13 @@ def admin_update_expense(expense_id):
         expense.description = data["description"].strip()
     if "vendor" in data:
         expense.vendor = (data["vendor"] or "").strip() or None
-    if "amount" in data and data["amount"] not in (None, ""):
-        expense.amount = Decimal(str(data["amount"]))
-    if "expense_date" in data and data["expense_date"]:
-        expense.expense_date = datetime.strptime(data["expense_date"], "%Y-%m-%d").date()
+    try:
+        if "amount" in data and data["amount"] not in (None, ""):
+            expense.amount = _parse_decimal(data["amount"], "amount")
+        if "expense_date" in data and data["expense_date"]:
+            expense.expense_date = _parse_date(data["expense_date"], "expense_date").date()
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if "payment_method" in data and data["payment_method"]:
         expense.payment_method = data["payment_method"].strip()
     if "notes" in data:
@@ -1161,8 +1237,10 @@ def admin_update_custom_order(order_id):
         if st != "New":
             order.is_admin_notified = False
     if "estimated_quotation" in data:
-        val = data["estimated_quotation"]
-        order.estimated_quotation = Decimal(str(val)) if val not in (None, "", "null") else None
+        try:
+            order.estimated_quotation = _parse_decimal(data["estimated_quotation"], "estimated_quotation", None)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     if "quotation_notes" in data:
         order.quotation_notes = (data["quotation_notes"] or "").strip() or None
     if "internal_notes" in data:
@@ -1217,8 +1295,10 @@ def admin_update_bulk_order(enquiry_id):
         if st != "New":
             enquiry.is_admin_notified = False
     if "estimated_quotation" in data:
-        val = data["estimated_quotation"]
-        enquiry.estimated_quotation = Decimal(str(val)) if val not in (None, "", "null") else None
+        try:
+            enquiry.estimated_quotation = _parse_decimal(data["estimated_quotation"], "estimated_quotation", None)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     if "quotation_notes" in data:
         enquiry.quotation_notes = (data["quotation_notes"] or "").strip() or None
     if "internal_notes" in data:
