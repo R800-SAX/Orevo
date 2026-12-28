@@ -464,3 +464,11 @@ def test_wsgi_app_attribute_for_gunicorn():
     import app as orevo_pkg
     from flask import Flask
     assert isinstance(orevo_pkg.app, Flask)
+
+
+def test_healthz_reports_database_state(client):
+    hz = client.get("/healthz")
+    assert hz.status_code == 200
+    data = hz.get_json()
+    assert data["status"] == "ok"
+    assert data["database"] == "connected"

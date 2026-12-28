@@ -31,7 +31,11 @@ def create_app(config_name: str = None) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id):
-        return db.session.get(User, int(user_id))
+        try:
+            return db.session.get(User, int(user_id))
+        except Exception:
+            db.session.rollback()
+            return None
 
     @app.before_request
     def validate_active_user_session():
@@ -140,15 +144,36 @@ def create_app(config_name: str = None) -> Flask:
 
     @app.errorhandler(500)
     def internal_error(err):
+        app.logger.exception("Unhandled 500 error: %s", err)
         db.session.rollback()
+        db_msg = "Something went wrong on our end."
+        try:
+            from sqlalchemy import text
+            db.session.execute(text("SELECT 1"))
+        except Exception as db_exc:
+            db.session.rollback()
+            scheme_err = os.environ.get("OREVO_DB_SCHEME_ERROR")
+            if scheme_err:
+                db_msg = scheme_err
+            else:
+                app.logger.error("Database connectivity error during request: %s", db_exc)
+                db_msg = "MySQL database connection is Pending Configuration or unreachable. Configure a MySQL DATABASE_URL in Render Environment Variables."
+
         if request.path.startswith("/api/"):
-            return jsonify({"error": "Internal server error."}), 500
-        return render_template("store/error.html", code=500, title="Server Error", message="Something went wrong on our end."), 500
+            return jsonify({"error": db_msg}), 500
+        return render_template("store/error.html", code=500, title="Server Error", message=db_msg), 500
 
     # CLI Commands & Health Check
     @app.route("/healthz")
     def healthz():
-        return jsonify({"status": "ok", "service": "orevo"}), 200
+        db_state = "connected"
+        try:
+            from sqlalchemy import text
+            db.session.execute(text("SELECT 1"))
+        except Exception:
+            db.session.rollback()
+            db_state = "pending_configuration"
+        return jsonify({"status": "ok", "service": "orevo", "database": db_state}), 200
 
     @app.cli.command("init-db")
     def init_db_command():
@@ -207,7 +232,8 @@ def __getattr__(name):
                 with application.app_context():
                     try:
                         from flask_migrate import upgrade as _migrate_upgrade
-                        _migrate_upgrade()
+                        migrations_dir = os.path.join(os.path.dirname(application.root_path), "migrations")
+                        _migrate_upgrade(directory=migrations_dir)
                         from app.seed import seed_initial_data
                         seed_initial_data()
                     except Exception as exc:

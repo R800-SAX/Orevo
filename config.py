@@ -34,6 +34,11 @@ def _normalize_mysql_url(raw_url: str) -> tuple[str, bool]:
 def _build_mysql_uri(db_name_env="MYSQL_DB", default_db="orevo_db"):
     explicit_url = os.environ.get("DATABASE_URL") if db_name_env == "MYSQL_DB" else os.environ.get("TEST_DATABASE_URL")
     if explicit_url:
+        raw_trimmed = explicit_url.strip().lower()
+        if raw_trimmed.startswith(("postgres://", "postgresql://")):
+            os.environ["OREVO_DB_SCHEME_ERROR"] = "Unsupported database scheme: OREVO requires a MySQL DATABASE_URL (mysql+pymysql://...), not PostgreSQL."
+            return f"mysql+pymysql://unconfigured:unconfigured@127.0.0.1:3306/{default_db}?charset=utf8mb4"
+        os.environ.pop("OREVO_DB_SCHEME_ERROR", None)
         clean_url, _ = _normalize_mysql_url(explicit_url)
         return clean_url
 
