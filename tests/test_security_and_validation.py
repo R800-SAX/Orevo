@@ -458,3 +458,9 @@ def test_product_check_delivery_validation_shiprocket_and_unavailable_fallback(a
     # Clean up config
     app.config["SHIPROCKET_EMAIL"] = ""
     app.config["SHIPROCKET_PASSWORD"] = ""
+
+
+def test_wsgi_app_attribute_for_gunicorn():
+    import app as orevo_pkg
+    from flask import Flask
+    assert isinstance(orevo_pkg.app, Flask)

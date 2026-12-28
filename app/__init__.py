@@ -191,3 +191,27 @@ def create_app(config_name: str = None) -> Flask:
         print(f"MySQL databases '{main_db}' & '{test_db}' initialized and seeded.")
 
     return app
+
+
+_wsgi_app = None
+
+
+def __getattr__(name):
+    """Support Render's default `gunicorn app:app` WSGI entrypoint lazily."""
+    global _wsgi_app
+    if name == "app":
+        if _wsgi_app is None:
+            env_name = os.environ.get("FLASK_ENV", "production")
+            application = create_app(env_name)
+            if env_name != "testing":
+                with application.app_context():
+                    try:
+                        from flask_migrate import upgrade as _migrate_upgrade
+                        _migrate_upgrade()
+                        from app.seed import seed_initial_data
+                        seed_initial_data()
+                    except Exception as exc:
+                        application.logger.warning(f"Startup migration/seed skipped: {exc}")
+            _wsgi_app = application
+        return _wsgi_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
