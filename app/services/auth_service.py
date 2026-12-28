@@ -18,8 +18,8 @@ from app.services.notification_service import (
     record_customer_notification,
     send_email_verification_message,
     send_password_reset_message,
-    send_whatsapp_cloud_message,
 )
+from app.services.otp_service import check_twilio_verify_otp, send_mobile_otp
 from app.utils.security import log_audit
 
 
@@ -232,32 +232,58 @@ def issue_phone_verification_otp(user: User, target_phone: str = None) -> dict:
     db.session.commit()
 
     try:
-        msg_id = send_whatsapp_cloud_message(
-            recipient_phone=phone,
-            text_body=f"Your OREVO mobile verification code is {otp_code}. Valid for {otp_mins} minutes.",
-        )
-        return {"sent": True, "message_id": msg_id, "phone": phone}
+        dispatch = send_mobile_otp(phone=phone, otp_code=otp_code, expiry_mins=otp_mins)
+        if dispatch.get("provider") == "twilio_verify":
+            rec.token_hash = "TWILIO_VERIFY"
+            db.session.commit()
+        return {
+            "sent": True,
+            "provider": dispatch.get("provider"),
+            "message_id": dispatch.get("message_id"),
+            "phone": phone,
+        }
     except Exception as exc:
-        return {"sent": False, "error": str(exc), "phone": phone}
+        return {"sent": False, "provider": None, "error": str(exc), "phone": phone}
 
 
 def verify_phone_otp(user: User, otp: str) -> dict:
     now = utcnow()
-    rec = (
+    clean_otp = (otp or "").strip()
+    latest = (
         EmailVerificationToken.query.filter_by(
             user_id=user.id,
             channel="phone",
             purpose="phone_verify",
-            otp_hash=_hash_token((otp or "").strip()),
             used_at=None,
         )
         .order_by(EmailVerificationToken.created_at.desc())
         .first()
     )
-    if not rec:
+    if not latest:
         raise ValueError("Invalid mobile verification code.")
-    if rec.expires_at < now:
+    if latest.expires_at < now:
         raise ValueError("Verification code expired. Please request a new OTP.")
+
+    if latest.token_hash == "TWILIO_VERIFY":
+        if not check_twilio_verify_otp(latest.target_value, clean_otp):
+            raise ValueError("Invalid mobile verification code.")
+        rec = latest
+    else:
+        rec = (
+            EmailVerificationToken.query.filter_by(
+                user_id=user.id,
+                channel="phone",
+                purpose="phone_verify",
+                otp_hash=_hash_token(clean_otp),
+                used_at=None,
+            )
+            .order_by(EmailVerificationToken.created_at.desc())
+            .first()
+        )
+        if not rec:
+            raise ValueError("Invalid mobile verification code.")
+        if rec.expires_at < now:
+            raise ValueError("Verification code expired. Please request a new OTP.")
 
     rec.used_at = now
     user.phone = rec.target_value

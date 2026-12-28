@@ -33,8 +33,8 @@ def _money(val) -> Decimal:
 def get_shipping_config() -> tuple[Decimal, Decimal]:
     fee_setting = BusinessSetting.query.filter_by(setting_key="shipping_fee").first()
     threshold_setting = BusinessSetting.query.filter_by(setting_key="free_shipping_threshold").first()
-    fee = _money(fee_setting.setting_value) if fee_setting and fee_setting.setting_value else _money(current_app.config.get("DEFAULT_SHIPPING_FEE", 99))
-    threshold = _money(threshold_setting.setting_value) if threshold_setting and threshold_setting.setting_value else _money(current_app.config.get("FREE_SHIPPING_THRESHOLD", 1999))
+    fee = _money(fee_setting.setting_value) if fee_setting and fee_setting.setting_value else _money(current_app.config.get("DEFAULT_SHIPPING_FEE", 0))
+    threshold = _money(threshold_setting.setting_value) if threshold_setting and threshold_setting.setting_value else _money(current_app.config.get("FREE_SHIPPING_THRESHOLD", 0))
     return fee, threshold
 
 
@@ -42,6 +42,8 @@ def calculate_shipping(subtotal: Decimal) -> Decimal:
     if subtotal <= 0:
         return Decimal("0.00")
     fee, threshold = get_shipping_config()
+    if fee <= 0:
+        return Decimal("0.00")
     return Decimal("0.00") if subtotal >= threshold else fee
 
 
@@ -109,6 +111,10 @@ def create_order_from_cart(
     method = (payment_method or "COD").strip().upper()
     if method not in ("COD", "RAZORPAY"):
         raise ValueError("Payment method must be COD or RAZORPAY.")
+    if method == "COD":
+        city_val = (shipping_data.get("city") or "").strip().lower()
+        if "jaipur" not in city_val:
+            raise ValueError("Cash on Delivery (COD) is available only for Jaipur. Please select Razorpay for other cities.")
 
     # Compute line items and validate product availability
     items_payload = []

@@ -17,8 +17,8 @@ def _get_settings_dict():
         "support_email": "rajya.sax2004@gmail.com",
         "support_phone": "+91 8000495747",
         "instagram_url": "https://www.instagram.com/orevo.wear?lqvp=c2M0YTRicmd0NTQy",
-        "shipping_fee": "99",
-        "free_shipping_threshold": "1999",
+        "shipping_fee": "0",
+        "free_shipping_threshold": "0",
     }
     for r in rows:
         if r.setting_value is not None:

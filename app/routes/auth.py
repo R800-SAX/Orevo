@@ -25,6 +25,7 @@ from app.services.auth_service import (
     reset_password_with_token_or_otp,
     link_verified_guest_orders,
 )
+from app.services.otp_service import get_otp_services_status
 from app.utils.security import is_valid_email, is_valid_phone, is_valid_pin_code, rate_limit, log_audit
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -195,6 +196,11 @@ def resend_verification():
     ), 200
 
 
+@auth_bp.route("/otp/status", methods=["GET"])
+def otp_services_status():
+    return jsonify({"otp_services": get_otp_services_status()}), 200
+
+
 @auth_bp.route("/phone/send-otp", methods=["POST"])
 @login_required
 @rate_limit(max_calls=6, window_seconds=60)
@@ -208,12 +214,21 @@ def send_phone_otp():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
+    provider_labels = {
+        "twilio": "Twilio SMS",
+        "twilio_verify": "Twilio Verify",
+        "fast2sms": "Fast2SMS",
+        "msg91": "MSG91 SMS",
+        "whatsapp": "WhatsApp",
+    }
     if res.get("sent"):
-        return jsonify({"message": f"Verification OTP sent via WhatsApp to {phone}.", "sent": True}), 200
+        lbl = provider_labels.get(res.get("provider"), "OTP service")
+        return jsonify({"message": f"Verification OTP sent via {lbl} to {phone}.", "sent": True, "provider": res.get("provider")}), 200
     return jsonify(
         {
-            "message": "Mobile OTP queued, but WhatsApp Business API delivery is Pending Configuration.",
+            "message": "Mobile OTP queued, but SMS / WhatsApp OTP delivery is Pending Configuration (set Twilio, Fast2SMS, MSG91, or WhatsApp keys in .env).",
             "sent": False,
+            "provider": None,
         }
     ), 200
 

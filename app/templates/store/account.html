@@ -175,8 +175,9 @@
               <label class="form-label small fw-semibold">Mobile Number</label>
               <div class="input-group">
                 <input type="tel" id="profPhone" placeholder="+91 98XXXXXXXX" class="form-control orevo-input">
-                <button type="button" onclick="sendPhoneOtp()" class="btn btn-orevo-outline btn-sm">SEND VERIFY OTP</button>
+                <button type="button" onclick="sendPhoneOtp()" class="btn btn-orevo-outline btn-sm">SEND SMS / WA OTP</button>
               </div>
+              <div id="phoneOtpStatusNote" class="small text-muted mt-1"></div>
               <div id="phoneOtpBox" class="input-group mt-2 d-none">
                 <input type="text" id="phoneOtpInput" maxlength="6" placeholder="Enter 6-digit mobile OTP" class="form-control form-control-sm orevo-input font-mono">
                 <button type="button" onclick="verifyPhoneOtp()" class="btn btn-orevo btn-sm">CONFIRM MOBILE</button>
@@ -636,9 +637,11 @@ async function resendEmailOtp() {
 
 async function sendPhoneOtp() {
   const phone = document.getElementById('profPhone').value.trim();
+  const note = document.getElementById('phoneOtpStatusNote');
   try {
     const res = await OREVO.api('/api/auth/phone/send-otp', { method: 'POST', body: JSON.stringify({ phone }) });
     OREVO.toast(res.message, !res.sent);
+    if (note) note.textContent = res.message;
     document.getElementById('phoneOtpBox').classList.remove('d-none');
   } catch (err) { OREVO.toast(err.message, true); }
 }

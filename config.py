@@ -117,6 +117,25 @@ class BaseConfig:
     WHATSAPP_STATUS_TEMPLATE = os.environ.get("WHATSAPP_STATUS_TEMPLATE", "orevo_order_status_update")
     WHATSAPP_TEMPLATE_LANG = os.environ.get("WHATSAPP_TEMPLATE_LANG", "en")
 
+    # Mobile SMS / OTP Services (Twilio / Fast2SMS / MSG91 / WhatsApp)
+    OTP_SMS_PROVIDER = os.environ.get("OTP_SMS_PROVIDER", "auto")
+    TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+    TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+    TWILIO_FROM_NUMBER = os.environ.get("TWILIO_FROM_NUMBER", "")
+    TWILIO_VERIFY_SERVICE_SID = os.environ.get("TWILIO_VERIFY_SERVICE_SID", "")
+    FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "")
+    FAST2SMS_ROUTE = os.environ.get("FAST2SMS_ROUTE", "otp")
+    FAST2SMS_SENDER_ID = os.environ.get("FAST2SMS_SENDER_ID", "")
+    MSG91_AUTH_KEY = os.environ.get("MSG91_AUTH_KEY", "")
+    MSG91_TEMPLATE_ID = os.environ.get("MSG91_TEMPLATE_ID", "")
+    MSG91_SENDER_ID = os.environ.get("MSG91_SENDER_ID", "")
+
+    # Logistics / Courier Delivery Estimation (Shiprocket)
+    SHIPROCKET_EMAIL = os.environ.get("SHIPROCKET_EMAIL", "")
+    SHIPROCKET_PASSWORD = os.environ.get("SHIPROCKET_PASSWORD", "")
+    SHIPROCKET_API_TOKEN = os.environ.get("SHIPROCKET_API_TOKEN", "")
+    SHIPROCKET_PICKUP_PINCODE = os.environ.get("SHIPROCKET_PICKUP_PINCODE", "302001")
+
     # Optional Estimated Delivery Timeframe (leave blank if not configured)
     ESTIMATED_DELIVERY_TIMEFRAME = os.environ.get("ESTIMATED_DELIVERY_TIMEFRAME", "")
 
@@ -133,8 +152,8 @@ class BaseConfig:
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5000")
     CURRENCY_SYMBOL = "₹"
     CURRENCY_CODE = "INR"
-    DEFAULT_SHIPPING_FEE = 99.00
-    FREE_SHIPPING_THRESHOLD = 1999.00
+    DEFAULT_SHIPPING_FEE = 0.00
+    FREE_SHIPPING_THRESHOLD = 0.00
     LOW_STOCK_THRESHOLD = 5
     STANDARD_SIZES = ["S", "M", "L", "XL", "XXL"]
 

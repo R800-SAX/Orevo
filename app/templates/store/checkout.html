@@ -95,9 +95,15 @@
             </label>
             <label class="border p-3 d-flex align-items-start gap-3 bg-white cursor-pointer">
               <input type="radio" name="payment_method" value="COD" class="mt-1">
-              <div>
-                <div class="fw-semibold">Cash on Delivery (COD)</div>
-                <div class="small text-muted">Pay via cash or UPI upon doorstep delivery</div>
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <div class="fw-semibold">Cash on Delivery (COD) — Only for Jaipur</div>
+                  <span class="badge bg-dark rounded-0 font-mono" style="font-size:10px;">JAIPUR ONLY</span>
+                </div>
+                <div class="small text-muted">Pay via cash or UPI upon doorstep delivery · Only for Jaipur</div>
+                <div id="codJaipurWarn" class="alert alert-warning rounded-0 small py-1 px-2 mt-2 mb-0 d-none">
+                  Cash on Delivery (COD) is only available for Jaipur delivery addresses. Please select Online Payment via Razorpay for other cities.
+                </div>
               </div>
             </label>
           </div>
@@ -127,6 +133,19 @@
 document.getElementById('waConsentChk').addEventListener('change', (e) => {
   document.getElementById('waNumberWrap').classList.toggle('d-none', !e.target.checked);
 });
+function syncCodJaipurNotice() {
+  const f = document.getElementById('checkoutForm');
+  const warn = document.getElementById('codJaipurWarn');
+  if (!f || !warn) return;
+  const method = (f.payment_method && f.payment_method.value) || 'RAZORPAY';
+  const city = (f.city && f.city.value || '').trim().toLowerCase();
+  const showWarn = method === 'COD' && city.length > 0 && !city.includes('jaipur');
+  warn.classList.toggle('d-none', !showWarn);
+}
+document.querySelectorAll('input[name="payment_method"], input[name="city"]').forEach(el => {
+  el.addEventListener('change', syncCodJaipurNotice);
+  el.addEventListener('input', syncCodJaipurNotice);
+});
 document.addEventListener('DOMContentLoaded', async () => {
   await Promise.all([loadCheckoutSummary(), loadRazorpayGatewayStatus()]);
   {% if current_user.is_authenticated %}
@@ -140,6 +159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!f.state.value) f.state.value = a.state;
       if (!f.pin_code.value) f.pin_code.value = a.pin_code;
       if (!f.phone.value) f.phone.value = a.phone;
+      syncCodJaipurNotice();
     }
   } catch(e) {}
   {% endif %}

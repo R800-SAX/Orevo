@@ -7,6 +7,8 @@ from app.services.payment_service import get_razorpay_status
 from app.services.google_sheets_service import get_sync_status_summary
 from app.services.notification_service import get_email_integration_status, get_whatsapp_integration_status
 from app.services.auth_service import get_google_oauth_status
+from app.services.otp_service import get_otp_services_status
+from app.services.shipping_service import get_shiprocket_status
 
 
 def get_mysql_status() -> dict:
@@ -61,5 +63,7 @@ def get_all_integrations_status() -> dict:
         "google_sheets": get_sync_status_summary(),
         "email": get_email_integration_status(),
         "whatsapp": get_whatsapp_integration_status(),
+        "otp_services": get_otp_services_status(),
+        "shipping": get_shiprocket_status(),
         "google_oauth": get_google_oauth_status(),
     }

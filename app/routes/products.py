@@ -3,6 +3,7 @@ from flask_login import current_user
 from sqlalchemy import or_
 from app.extensions import db
 from app.models import Product, Category, ProductVariant, ProductReview, Order, OrderItem
+from app.services.shipping_service import check_product_delivery_availability
 from app.utils.security import is_valid_email, rate_limit, log_audit
 
 products_bp = Blueprint("products", __name__, url_prefix="/api")
@@ -153,6 +154,29 @@ def get_product(product_id):
     if not product:
         return jsonify({"error": "Product not found."}), 404
     return jsonify({"product": product.to_dict()}), 200
+
+
+@products_bp.route("/products/<int:product_id>/check-delivery", methods=["GET", "POST"])
+@rate_limit(max_calls=30, window_seconds=60)
+def check_product_delivery(product_id):
+    product = Product.query.filter_by(id=product_id, status="active").first()
+    if not product:
+        return jsonify({"error": "Product not found."}), 404
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        pin_code = (data.get("pin_code") or request.args.get("pin_code") or "").strip()
+    else:
+        pin_code = (request.args.get("pin_code") or "").strip()
+
+    try:
+        result = check_product_delivery_availability(product, pin_code)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc), "unavailable": True}), 503
+
+    return jsonify(result), 200
 
 
 @products_bp.route("/categories", methods=["GET"])

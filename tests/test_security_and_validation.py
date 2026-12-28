@@ -221,3 +221,240 @@ def test_xss_escaping_present_in_templates_and_orevo_js(client):
     track_page = client.get("/track-order")
     assert track_page.status_code == 200
     assert "OREVO.esc(" in track_page.get_data(as_text=True)
+
+
+def test_cod_only_allowed_for_jaipur(app, client):
+    checkout_html = client.get("/checkout").get_data(as_text=True)
+    assert "Only for Jaipur" in checkout_html
+
+    with app.app_context():
+        prod = Product.query.filter_by(status="active").first()
+        pid = prod.id
+
+    assert client.post("/api/cart/add", json={"product_id": pid, "size": "M", "quantity": 1}).status_code == 200
+
+    non_jaipur = client.post(
+        "/api/orders/create",
+        json={
+            "full_name": "Delhi Buyer",
+            "email": "delhi@example.com",
+            "phone": "9810099887",
+            "address": "22 Connaught Place",
+            "city": "New Delhi",
+            "state": "Delhi",
+            "pin_code": "110001",
+            "payment_method": "COD",
+        },
+    )
+    assert non_jaipur.status_code == 400
+    assert "Jaipur" in non_jaipur.get_json()["error"]
+
+    jaipur_ok = client.post(
+        "/api/orders/create",
+        json={
+            "full_name": "Jaipur Buyer",
+            "email": "jaipur@example.com",
+            "phone": "9829011223",
+            "address": "45 C-Scheme",
+            "city": "Jaipur",
+            "state": "Rajasthan",
+            "pin_code": "302001",
+            "payment_method": "COD",
+        },
+    )
+    assert jaipur_ok.status_code == 201
+    assert jaipur_ok.get_json()["order"]["shipping_charges"] == 0.0
+
+
+def test_otp_services_status_and_multi_provider_dispatch(app, admin_client, monkeypatch):
+    # Pending Configuration when no SMS/WhatsApp credentials are configured
+    st_res = admin_client.get("/api/auth/otp/status")
+    assert st_res.status_code == 200
+    st = st_res.get_json()["otp_services"]
+    assert st["mobile_configured"] is False
+    assert "Pending" in st["status_label"]
+
+    integ = admin_client.get("/api/admin/integrations/status").get_json()["integrations"]
+    assert "otp_services" in integ
+
+    c = app.test_client()
+    reg = c.post(
+        "/api/auth/register",
+        json={
+            "full_name": "OTP Tester",
+            "email": "otp.tester@example.com",
+            "phone": "9829012345",
+            "password": "Password@123",
+            "confirm_password": "Password@123",
+        },
+    )
+    assert reg.status_code == 201
+
+    # Mock Fast2SMS delivery
+    posted = []
+
+    class FakeResp:
+        def __init__(self, payload, status_code=200):
+            self._payload = payload
+            self.status_code = status_code
+            self.content = b"ok"
+            self.text = "ok"
+
+        def json(self):
+            return self._payload
+
+    def fake_post(url, **kwargs):
+        posted.append((url, kwargs))
+        if "fast2sms.com" in url:
+            return FakeResp({"return": True, "request_id": "req_fast2sms_123"})
+        if "api.twilio.com" in url:
+            return FakeResp({"sid": "SM_twilio_123"})
+        if "verify.twilio.com" in url:
+            if url.endswith("/Verifications"):
+                return FakeResp({"sid": "VE_123", "status": "pending"})
+            return FakeResp({"sid": "VE_123", "status": "approved"})
+        if "msg91.com" in url:
+            return FakeResp({"type": "success", "request_id": "req_msg91_123"})
+        return FakeResp({"messages": [{"id": "wa_123"}]})
+
+    monkeypatch.setattr("app.services.otp_service.requests.post", fake_post)
+
+    # 1. Fast2SMS active
+    app.config["OTP_SMS_PROVIDER"] = "fast2sms"
+    app.config["FAST2SMS_API_KEY"] = "test_fast2sms_key_123456"
+    r_f2s = c.post("/api/auth/phone/send-otp", json={"phone": "9829012345"})
+    assert r_f2s.status_code == 200
+    assert r_f2s.get_json()["sent"] is True
+    assert r_f2s.get_json()["provider"] == "fast2sms"
+    assert posted[-1][0] == "https://www.fast2sms.com/dev/bulkV2"
+
+    # 2. MSG91 active
+    app.config["OTP_SMS_PROVIDER"] = "msg91"
+    app.config["MSG91_AUTH_KEY"] = "test_msg91_key_123456"
+    app.config["MSG91_TEMPLATE_ID"] = "tpl_orevo_otp"
+    r_msg91 = c.post("/api/auth/phone/send-otp", json={"phone": "9829012345"})
+    assert r_msg91.status_code == 200
+    assert r_msg91.get_json()["sent"] is True
+    assert r_msg91.get_json()["provider"] == "msg91"
+
+    # 3. Twilio Verify end-to-end send + verify
+    app.config["OTP_SMS_PROVIDER"] = "twilio"
+    app.config["TWILIO_ACCOUNT_SID"] = "AC_test_twilio_sid_123456"
+    app.config["TWILIO_AUTH_TOKEN"] = "twilio_token_123456"
+    app.config["TWILIO_FROM_NUMBER"] = ""
+    app.config["TWILIO_VERIFY_SERVICE_SID"] = "VA_test_verify_sid"
+    r_tw = c.post("/api/auth/phone/send-otp", json={"phone": "9829012345"})
+    assert r_tw.status_code == 200
+    assert r_tw.get_json()["sent"] is True
+    assert r_tw.get_json()["provider"] == "twilio_verify"
+
+    v_tw = c.post("/api/auth/phone/verify", json={"otp": "654321"})
+    assert v_tw.status_code == 200
+    assert v_tw.get_json()["user"]["is_phone_verified"] is True
+
+    # Reset test config keys cleanly
+    for k in (
+        "OTP_SMS_PROVIDER",
+        "FAST2SMS_API_KEY",
+        "MSG91_AUTH_KEY",
+        "MSG91_TEMPLATE_ID",
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_VERIFY_SERVICE_SID",
+    ):
+        app.config[k] = ""
+    app.config["OTP_SMS_PROVIDER"] = "auto"
+
+
+def test_product_check_delivery_validation_shiprocket_and_unavailable_fallback(app, client, admin_client, monkeypatch):
+    with app.app_context():
+        prod = Product.query.filter_by(status="active").first()
+        pid = prod.id
+        slug = prod.slug
+
+    # Verify UI elements positioned below price and above Add to Bag button
+    detail_html = client.get(f"/product/{slug}").get_data(as_text=True)
+    assert "Check Delivery Availability" in detail_html
+    assert "deliveryPinInput" in detail_html
+    assert "checkDeliveryBtn" in detail_html
+    price_pos = detail_html.index("(Incl. of all taxes)")
+    delivery_pos = detail_html.index('id="deliveryCheckBox"')
+    bag_pos = detail_html.index('id="addToBagBtn"')
+    assert price_pos < delivery_pos < bag_pos
+
+    # Invalid PIN validation -> 400
+    for bad_pin in ("12345", "abcdef", "012345", ""):
+        res = client.get(f"/api/products/{pid}/check-delivery?pin_code={bad_pin}")
+        assert res.status_code == 400
+
+    # Unconfigured Shiprocket -> 503 with exact fallback message (no hardcoded/random dates)
+    app.config["SHIPROCKET_API_TOKEN"] = ""
+    app.config["SHIPROCKET_EMAIL"] = ""
+    app.config["SHIPROCKET_PASSWORD"] = ""
+    unconf = client.get(f"/api/products/{pid}/check-delivery?pin_code=302001")
+    assert unconf.status_code == 503
+    assert unconf.get_json()["error"] == "Delivery estimate temporarily unavailable. Please try again later."
+
+    # Admin integrations exposes shipping check status safely
+    integ = admin_client.get("/api/admin/integrations/status").get_json()["integrations"]
+    assert integ["shipping"]["provider"] == "Shiprocket"
+    assert integ["shipping"]["configured"] is False
+
+    # Mocked Shiprocket API: serviceable & unserviceable PINs
+    class FakeSrResp:
+        def __init__(self, payload, status_code=200):
+            self._payload = payload
+            self.status_code = status_code
+            self.content = b"ok"
+
+        def json(self):
+            return self._payload
+
+    def fake_sr_post(url, **kwargs):
+        return FakeSrResp({"token": "sr_test_jwt_token"})
+
+    def fake_sr_get(url, **kwargs):
+        params = kwargs.get("params") or {}
+        if params.get("delivery_postcode") == "302001":
+            return FakeSrResp(
+                {
+                    "status": 200,
+                    "data": {
+                        "recommended_courier_company_id": 10,
+                        "available_courier_companies": [
+                            {
+                                "courier_company_id": 10,
+                                "courier_name": "Delhivery Air",
+                                "etd": "Jan 03, 2027",
+                                "estimated_delivery_days": "4",
+                                "city": "Jaipur",
+                                "state": "Rajasthan",
+                                "cod": 1,
+                            }
+                        ],
+                    },
+                }
+            )
+        return FakeSrResp({"status": 200, "data": {"available_courier_companies": []}})
+
+    monkeypatch.setattr("app.services.shipping_service.requests.post", fake_sr_post)
+    monkeypatch.setattr("app.services.shipping_service.requests.get", fake_sr_get)
+    app.config["SHIPROCKET_EMAIL"] = "logistics@orevo.in"
+    app.config["SHIPROCKET_PASSWORD"] = "secret_demo"
+
+    ok_res = client.get(f"/api/products/{pid}/check-delivery?pin_code=302001")
+    assert ok_res.status_code == 200
+    ok_data = ok_res.get_json()
+    assert ok_data["available"] is True
+    assert ok_data["expected_delivery_text"] == "Expected delivery by 3 January"
+    assert ok_data["courier_name"] == "Delhivery Air"
+
+    unserv_res = client.get(f"/api/products/{pid}/check-delivery?pin_code=799999")
+    assert unserv_res.status_code == 200
+    unserv_data = unserv_res.get_json()
+    assert unserv_data["available"] is False
+    assert unserv_data["message"] == "Sorry, delivery is currently unavailable at this PIN code."
+
+    # Clean up config
+    app.config["SHIPROCKET_EMAIL"] = ""
+    app.config["SHIPROCKET_PASSWORD"] = ""

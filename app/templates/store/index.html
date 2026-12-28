@@ -303,42 +303,4 @@
     </div>
   </div>
 </section>
-
-<!-- H. PROMOTIONAL BANNER -->
-<section class="promo-section py-5">
-  <div class="container py-3">
-    <div class="row align-items-center g-4">
-      <div class="col-lg-6">
-        <img src="{{ url_for('static', filename='images/lifestyle-street-cafe.jpg') }}" alt="OREVO Streetwear Lifestyle Campaign" class="img-fluid border">
-      </div>
-      <div class="col-lg-6 ps-lg-5">
-        <p class="eyebrow mb-2">LIMITED ARCHIVE RUN</p>
-        <h2 class="display-5 fw-bold mb-3">THE STREET DOESN'T FOLLOW RULES.</h2>
-        <p class="text-muted mb-4">
-          Use code <span class="font-mono fw-semibold text-dark">OREVO10</span> at checkout for 10% off orders above ₹1,499. Complimentary express shipping across India above ₹1,999.
-        </p>
-        <a href="{{ url_for('web.shop') }}" class="btn btn-orevo">SHOP LIMITED DROP</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- I. INSTAGRAM SECTION -->
-<section class="section-pad">
-  <div class="container">
-    <div class="d-flex justify-content-between align-items-end mb-4">
-      <div>
-        <div class="eyebrow mb-1">@OREVO.STREETWEAR</div>
-        <h2 class="fw-bold mb-0">FOLLOW THE OREVO MOVEMENT</h2>
-      </div>
-      <a href="{{ instagram_url }}" target="_blank" rel="noopener noreferrer" class="eyebrow text-dark border-bottom border-dark pb-1">INSTAGRAM</a>
-    </div>
-    <div class="row g-3">
-      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lookbook-charcoal-front.jpg') }}" alt="OREVO Washed Charcoal Lookbook"></div></div>
-      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lookbook-cream-back.jpg') }}" alt="OREVO Vintage Cream Lookbook"></div></div>
-      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/lifestyle-street-cafe.jpg') }}" alt="OREVO Street Lifestyle"></div></div>
-      <div class="col-6 col-md-3"><div class="ig-tile"><img src="{{ url_for('static', filename='images/hero-editorial-campaign.jpg') }}" alt="OREVO Urban Editorial"></div></div>
-    </div>
-  </div>
-</section>
 {% endblock %}

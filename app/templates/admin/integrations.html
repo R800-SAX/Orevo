@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', loadIntegrations);
 
 async function loadIntegrations() {
   const res = await OREVO.api('/api/admin/integrations/status');
-  const { mysql, razorpay, google_sheets, email, whatsapp, google_oauth } = res.integrations;
+  const { mysql, razorpay, google_sheets, email, whatsapp, otp_services, shipping, google_oauth } = res.integrations;
 
   document.getElementById('integrationsGrid').innerHTML = `
     <div class="col-lg-4">
@@ -118,8 +118,46 @@ async function loadIntegrations() {
       </div>
     </div>
 
-    <div class="col-lg-12">
-      <div class="surface-card">
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="eyebrow">CUSTOMER IDENTITY VERIFICATION</div>
+          <span class="badge rounded-0 ${otp_services && otp_services.mobile_configured ? 'bg-success' : 'bg-warning text-dark'}">${otp_services ? otp_services.status_label : 'Pending Configuration'}</span>
+        </div>
+        <h5 class="fw-bold mb-2">OTP SERVICES (SMS · WHATSAPP · EMAIL)</h5>
+        ${otp_services ? `
+        <div class="small d-grid gap-1 mb-2">
+          <div><strong>Twilio SMS/Verify:</strong> <span class="font-mono">${otp_services.providers.twilio.configured ? 'Configured (' + (otp_services.providers.twilio.mode || 'sms') + ')' : 'Pending'}</span></div>
+          <div><strong>Fast2SMS (India):</strong> <span class="font-mono">${otp_services.providers.fast2sms.configured ? 'Configured (' + otp_services.providers.fast2sms.route + ')' : 'Pending'}</span></div>
+          <div><strong>MSG91 (India):</strong> <span class="font-mono">${otp_services.providers.msg91.configured ? 'Configured' : 'Pending'}</span></div>
+          <div><strong>WhatsApp Cloud API:</strong> <span class="font-mono">${otp_services.providers.whatsapp.status_label}</span></div>
+          <div><strong>Email SMTP OTP:</strong> <span class="font-mono">${otp_services.providers.email_smtp.status_label}</span></div>
+        </div>
+        <div class="small text-muted">${otp_services.message}</div>
+        ` : ''}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div class="eyebrow">LOGISTICS &amp; ETA</div>
+          <span class="badge rounded-0 ${shipping && shipping.configured ? 'bg-success' : 'bg-warning text-dark'}">${shipping ? shipping.status_label : 'Pending Configuration'}</span>
+        </div>
+        <h5 class="fw-bold mb-2">SHIPROCKET DELIVERY CHECK</h5>
+        ${shipping ? `
+        <div class="small d-grid gap-1 mb-2">
+          <div><strong>Provider:</strong> <span class="font-mono">${shipping.provider}</span></div>
+          <div><strong>Pickup PIN Code:</strong> <span class="font-mono">${shipping.pickup_pincode}</span></div>
+          <div><strong>Auth Mode:</strong> <span class="font-mono">${shipping.auth_mode || 'Not configured'}</span></div>
+        </div>
+        <div class="small text-muted">${shipping.message}</div>
+        ` : ''}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="surface-card h-100">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div class="eyebrow">OPTIONAL SOCIAL LOGIN</div>
           <span class="badge rounded-0 ${google_oauth.configured ? 'bg-success' : 'bg-warning text-dark'}">${google_oauth.status_label}</span>

@@ -71,6 +71,29 @@
           </div>
         </div>
 
+        <!-- CHECK DELIVERY AVAILABILITY -->
+        <div class="border bg-white p-3 mb-4" id="deliveryCheckBox">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="eyebrow text-dark mb-0 d-flex align-items-center gap-2">
+              <i class="bi bi-truck fs-6"></i>
+              <span>Check Delivery Availability</span>
+            </div>
+            <span id="deliveryPinSavedTag" class="font-mono text-muted d-none" style="font-size:11px;"></span>
+          </div>
+          <div class="input-group">
+            <input type="text"
+              id="deliveryPinInput"
+              maxlength="6"
+              inputmode="numeric"
+              autocomplete="postal-code"
+              placeholder="Enter 6-digit Indian PIN code"
+              aria-label="6-digit Indian PIN code"
+              class="form-control orevo-input font-mono">
+            <button type="button" id="checkDeliveryBtn" class="btn btn-orevo-outline px-4">Check</button>
+          </div>
+          <div id="deliveryResultMsg" class="small mt-2 d-none" aria-live="polite"></div>
+        </div>
+
         <div class="d-flex gap-3 mb-4">
           <input type="number" id="detailQty" value="1" min="1" max="10" class="form-control orevo-input text-center font-mono" style="width:90px;">
           <button type="button" id="addToBagBtn" class="btn btn-orevo flex-grow-1">ADD TO BAG</button>
@@ -86,7 +109,7 @@
           <div class="eyebrow text-dark mb-2">FABRIC & CONSTRUCTION</div>
           <p class="small text-muted mb-3">{{ product.fabric_details or '260 GSM 100% Combed Heavyweight Cotton. Boxy oversized streetwear cut.' }}</p>
           <div class="eyebrow text-dark mb-2">SHIPPING & RETURNS</div>
-          <p class="small text-muted mb-0">Complimentary shipping across India on orders above ₹1,999. 7-day unworn exchange & return guarantee.</p>
+          <p class="small text-muted mb-0">Complimentary free shipping across India on all orders. 7-day unworn exchange & return guarantee.</p>
         </div>
       </div>
     </div>
@@ -271,5 +294,87 @@ document.getElementById('addToBagBtn').addEventListener('click', () => {
   const qty = Math.max(1, Number(document.getElementById('detailQty').value || 1));
   OREVO.addToCart({{ product.id }}, chosenSize, qty, true);
 });
+
+(() => {
+  const PIN_STORAGE_KEY = 'orevo_delivery_pin';
+  const pinInput = document.getElementById('deliveryPinInput');
+  const checkBtn = document.getElementById('checkDeliveryBtn');
+  const msgEl = document.getElementById('deliveryResultMsg');
+  const savedTag = document.getElementById('deliveryPinSavedTag');
+  if (!pinInput || !checkBtn || !msgEl) return;
+
+  function showDeliveryMessage(html, toneClass) {
+    msgEl.className = `small mt-2 ${toneClass}`;
+    msgEl.innerHTML = html;
+    msgEl.classList.remove('d-none');
+  }
+
+  async function runDeliveryCheck(pin) {
+    const cleanPin = (pin || '').trim();
+    if (!/^[1-9][0-9]{5}$/.test(cleanPin)) {
+      showDeliveryMessage('<i class="bi bi-exclamation-circle me-1"></i>Please enter a valid 6-digit Indian PIN code.', 'text-danger');
+      return;
+    }
+
+    checkBtn.disabled = true;
+    checkBtn.textContent = 'Checking...';
+    try {
+      const res = await OREVO.api(`/api/products/{{ product.id }}/check-delivery?pin_code=${encodeURIComponent(cleanPin)}`);
+      try { sessionStorage.setItem(PIN_STORAGE_KEY, cleanPin); } catch (e) {}
+      if (savedTag) {
+        savedTag.textContent = `PIN ${cleanPin}`;
+        savedTag.classList.remove('d-none');
+      }
+      if (res.available) {
+        const locHtml = res.location ? ` <span class="text-muted">(${OREVO.esc(res.location)})</span>` : '';
+        const courierHtml = res.courier_name ? `<div class="text-muted font-mono mt-1" style="font-size:11px;">Partner: ${OREVO.esc(res.courier_name)} · Standard dispatch</div>` : '';
+        showDeliveryMessage(
+          `<div class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Delivery available to ${OREVO.esc(cleanPin)}${locHtml}</div>
+           <div class="text-dark mt-1 fw-medium">${OREVO.esc(res.expected_delivery_text)}</div>${courierHtml}`,
+          'p-2 bg-light border'
+        );
+      } else {
+        showDeliveryMessage(
+          `<i class="bi bi-x-circle me-1"></i>${OREVO.esc(res.message || 'Sorry, delivery is currently unavailable at this PIN code.')}`,
+          'text-danger fw-medium'
+        );
+      }
+    } catch (err) {
+      const errText = err && err.message ? err.message : 'Delivery estimate temporarily unavailable. Please try again later.';
+      const displayMsg = /valid 6-digit/i.test(errText)
+        ? errText
+        : 'Delivery estimate temporarily unavailable. Please try again later.';
+      showDeliveryMessage(`<i class="bi bi-exclamation-triangle me-1"></i>${OREVO.esc(displayMsg)}`, 'text-muted');
+    } finally {
+      checkBtn.disabled = false;
+      checkBtn.textContent = 'Check';
+    }
+  }
+
+  pinInput.addEventListener('input', () => {
+    pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 6);
+    if (!pinInput.value.length) {
+      msgEl.classList.add('d-none');
+      if (savedTag) savedTag.classList.add('d-none');
+    }
+  });
+
+  pinInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runDeliveryCheck(pinInput.value);
+    }
+  });
+
+  checkBtn.addEventListener('click', () => runDeliveryCheck(pinInput.value));
+
+  try {
+    const saved = sessionStorage.getItem(PIN_STORAGE_KEY);
+    if (saved && /^[1-9][0-9]{5}$/.test(saved)) {
+      pinInput.value = saved;
+      runDeliveryCheck(saved);
+    }
+  } catch (e) {}
+})();
 </script>
 {% endblock %}
