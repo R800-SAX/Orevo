@@ -142,38 +142,62 @@ def create_app(config_name: str = None) -> Flask:
             return jsonify({"error": "Uploaded file exceeds 10 MB limit."}), 413
         return render_template("store/error.html", code=413, title="File Too Large", message="Uploaded file exceeds 10 MB."), 413
 
+    def _db_diag():
+        source = (
+            "DATABASE_URL"
+            if os.environ.get("DATABASE_URL")
+            else (
+                f"MYSQL_HOST ({os.environ.get('MYSQL_HOST')})"
+                if os.environ.get("MYSQL_HOST")
+                else "default_localhost (no DATABASE_URL or MYSQL_HOST set)"
+            )
+        )
+        scheme_err = os.environ.get("OREVO_DB_SCHEME_ERROR")
+        if scheme_err:
+            return False, source, scheme_err
+        try:
+            from sqlalchemy import text
+            db.session.execute(text("SELECT 1"))
+            return True, source, None
+        except Exception as exc:
+            db.session.rollback()
+            err_txt = f"{type(exc).__name__}: {str(exc).splitlines()[0][:240]}"
+            return False, source, err_txt
+
     @app.errorhandler(500)
     def internal_error(err):
         app.logger.exception("Unhandled 500 error: %s", err)
         db.session.rollback()
-        db_msg = "Something went wrong on our end."
-        try:
-            from sqlalchemy import text
-            db.session.execute(text("SELECT 1"))
-        except Exception as db_exc:
-            db.session.rollback()
-            scheme_err = os.environ.get("OREVO_DB_SCHEME_ERROR")
-            if scheme_err:
-                db_msg = scheme_err
-            else:
-                app.logger.error("Database connectivity error during request: %s", db_exc)
-                db_msg = "MySQL database connection is Pending Configuration or unreachable. Configure a MySQL DATABASE_URL in Render Environment Variables."
+        ok, source, db_err = _db_diag()
+        if not ok:
+            title = "Database Connection Pending"
+            db_msg = (
+                f"MySQL database is not connected ({source}). {db_err} "
+                "— Set a valid MySQL DATABASE_URL (and MYSQL_SSL=true for cloud MySQL) in Render Environment Variables."
+            )
+        else:
+            title = "Server Error"
+            db_msg = f"Unexpected server error ({type(err).__name__}): {str(err).splitlines()[0][:200]}"
 
         if request.path.startswith("/api/"):
             return jsonify({"error": db_msg}), 500
-        return render_template("store/error.html", code=500, title="Server Error", message=db_msg), 500
+        return render_template("store/error.html", code=500, title=title, message=db_msg), 500
 
     # CLI Commands & Health Check
     @app.route("/healthz")
     def healthz():
-        db_state = "connected"
-        try:
-            from sqlalchemy import text
-            db.session.execute(text("SELECT 1"))
-        except Exception:
-            db.session.rollback()
-            db_state = "pending_configuration"
-        return jsonify({"status": "ok", "service": "orevo", "database": db_state}), 200
+        ok, source, db_err = _db_diag()
+        payload = {
+            "status": "ok",
+            "service": "orevo",
+            "database": "connected" if ok else "pending_configuration",
+            "connection_source": source,
+        }
+        if db_err:
+            payload["database_error"] = db_err
+        if _startup_migration_error:
+            payload["migration_error"] = _startup_migration_error
+        return jsonify(payload), 200
 
     @app.cli.command("init-db")
     def init_db_command():
@@ -219,11 +243,12 @@ def create_app(config_name: str = None) -> Flask:
 
 
 _wsgi_app = None
+_startup_migration_error = None
 
 
 def __getattr__(name):
     """Support Render's default `gunicorn app:app` WSGI entrypoint lazily."""
-    global _wsgi_app
+    global _wsgi_app, _startup_migration_error
     if name == "app":
         if _wsgi_app is None:
             env_name = os.environ.get("FLASK_ENV", "production")
@@ -236,7 +261,9 @@ def __getattr__(name):
                         _migrate_upgrade(directory=migrations_dir)
                         from app.seed import seed_initial_data
                         seed_initial_data()
+                        _startup_migration_error = None
                     except Exception as exc:
+                        _startup_migration_error = f"{type(exc).__name__}: {str(exc).splitlines()[0][:240]}"
                         application.logger.warning(f"Startup migration/seed skipped: {exc}")
             _wsgi_app = application
         return _wsgi_app
