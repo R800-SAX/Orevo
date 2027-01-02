@@ -313,7 +313,7 @@ def _render_orevo_email_html(
                   <td style="padding:4px 0;color:#111111;font-size:12px;font-weight:700;text-transform:uppercase;text-align:right;">{esc(order.payment_method)} &middot; {esc(order.payment_status.upper())}</td>
                 </tr>
                 <tr>
-                  <td style="padding:4px 0;color:#6E6A63;font-size:12px;">Razorpay Payment ID</td>
+                  <td style="padding:4px 0;color:#6E6A63;font-size:12px;">{esc('Transaction Reference' if order.payment_method == 'COD' else 'Razorpay Payment ID')}</td>
                   <td style="padding:4px 0;color:#111111;font-size:12px;font-family:monospace;text-align:right;">{esc(payment_ref)}</td>
                 </tr>
                 {est_delivery_row}
@@ -506,12 +506,14 @@ def build_order_confirmation_whatsapp(order: Order, payment=None) -> dict:
     order_link = f"{_base_url()}/order-confirmation/{order.order_number}"
     address_line = f"{order.shipping_address}, {order.city}, {order.state} - {order.pin_code}"
 
+    pay_state_lbl = "PAID" if order.payment_status == "paid" else ("CASH ON DELIVERY" if order.payment_method == "COD" else order.payment_status.upper())
+    amt_lbl = "Amount Paid" if order.payment_status == "paid" else "Total Amount"
     text_body = (
         f"*OREVO — Order Confirmed* ({order.order_number})\n"
         f"Hi {order.full_name}, thank you for wearing your identity with OREVO!\n\n"
         f"*Items:* {items_summary}\n"
-        f"*Amount Paid:* ₹{float(order.total_amount):,.2f} ({order.payment_method} - PAID)\n"
-        f"*Payment ID:* {payment_ref}\n"
+        f"*{amt_lbl}:* ₹{float(order.total_amount):,.2f} ({order.payment_method} - {pay_state_lbl})\n"
+        f"*Payment Reference:* {payment_ref}\n"
         f"*Shipping To:* {address_line}\n\n"
         f"View full order details: {order_link}\n"
         f"Support: {support_info['support_email']} | {support_info['support_phone']}"

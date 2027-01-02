@@ -609,13 +609,21 @@ def process_sync_queue(limit: int = 30, sync_type: str = "auto") -> dict:
 
 
 def retry_failed_sync_tasks() -> dict:
-    failed_tasks = SyncQueue.query.filter_by(status="failed").all()
-    for t in failed_tasks:
+    """Recover all failed AND pending queued sync tasks (deduplicating identical targets cleanly)."""
+    queued = SyncQueue.query.filter(SyncQueue.status.in_(["failed", "pending"])).order_by(SyncQueue.created_at.asc()).all()
+    seen = set()
+    for t in queued:
+        key = (t.entity_type, str(t.entity_id), t.action)
+        if key in seen:
+            t.status = "completed"
+            t.last_error = None
+            continue
+        seen.add(key)
         t.status = "pending"
         t.retry_count = 0
         t.next_retry_at = None
     db.session.commit()
-    return process_sync_queue(limit=100, sync_type="retry")
+    return process_sync_queue(limit=500, sync_type="retry")
 
 
 def full_manual_sync() -> dict:

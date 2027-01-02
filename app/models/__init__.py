@@ -18,6 +18,7 @@ from app.models.order import (
     CouponUsage,
     OrderStatusHistory,
     OrderNotification,
+    Shipment,
     ORDER_STATUSES,
     ORDER_STATUS_LABELS,
 )
@@ -63,6 +64,7 @@ __all__ = [
     "CouponUsage",
     "OrderStatusHistory",
     "OrderNotification",
+    "Shipment",
     "ORDER_STATUSES",
     "ORDER_STATUS_LABELS",
     "Expense",

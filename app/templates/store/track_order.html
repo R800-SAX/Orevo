@@ -86,6 +86,7 @@ document.getElementById('trackOrderForm').addEventListener('submit', async (e) =
         </div>
         <div class="small text-muted mb-2">Payment: ${OREVO.esc(o.payment_method)} (${OREVO.esc(o.payment_status.toUpperCase())}) · Total: <strong class="font-mono text-dark">${OREVO.formatINR(o.total_amount)}</strong></div>
         ${o.estimated_delivery ? `<div class="small text-muted mb-2">Estimated Delivery: <strong class="text-dark">${OREVO.esc(o.estimated_delivery)}</strong></div>` : ''}
+        ${o.latest_shipment && o.latest_shipment.awb_code ? `<div class="small p-2 bg-light border mb-2"><strong>Courier:</strong> ${OREVO.esc(o.latest_shipment.courier_name || 'Shiprocket')} · <strong>AWB:</strong> <span class="font-mono">${OREVO.esc(o.latest_shipment.awb_code)}</span>${o.latest_shipment.last_checkpoint ? `<div class="text-muted mt-1">${OREVO.esc(o.latest_shipment.last_checkpoint)}</div>` : ''}${o.latest_shipment.tracking_url ? `<div class="mt-1"><a href="${OREVO.esc(o.latest_shipment.tracking_url)}" target="_blank" class="text-dark text-decoration-underline">Live Courier Tracking ↗</a></div>` : ''}</div>` : ''}
         <div class="small border-top pt-2">
           ${o.items.map(i => `<div>${OREVO.esc(i.product_name)} (${OREVO.esc(i.size)}${i.color ? ' · ' + OREVO.esc(i.color) : ''} × ${i.quantity})${i.customization_details ? ` — <span class="text-muted">${OREVO.esc(i.customization_details)}</span>` : ''}</div>`).join('')}
         </div>

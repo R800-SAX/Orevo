@@ -30,8 +30,8 @@ def get_razorpay_payment_link() -> str:
 
 def get_razorpay_status() -> dict:
     """
-    Inspect Razorpay Test-Mode API credentials and hosted payment link without exposing secrets.
-    Strictly blocks Live Mode keys (rzp_live_*) for demonstration & development safety.
+    Inspect Razorpay Test & Live API credentials and hosted payment link without exposing secrets.
+    Supports both rzp_test_* (Test Mode) and rzp_live_* (Live Mode).
     """
     key_id = (current_app.config.get("RAZORPAY_KEY_ID") or "").strip()
     key_secret = (current_app.config.get("RAZORPAY_KEY_SECRET") or "").strip()
@@ -56,37 +56,44 @@ def get_razorpay_status() -> dict:
             "payment_link_configured": payment_link_ok,
             "checkout_flow": "payment_link" if payment_link_ok else "unconfigured",
             "message": (
-                "Razorpay.me payment link is connected for checkout (order remains pending until transaction reference verification); Test Mode API keys (rzp_test_*) are Pending Configuration."
+                "Razorpay.me payment link is connected for checkout (order remains pending until transaction reference verification); API keys (rzp_test_* or rzp_live_*) are Pending Configuration."
                 if payment_link_ok
-                else "Razorpay Test Mode credentials are not configured. Set RAZORPAY_KEY_ID (rzp_test_*) and RAZORPAY_KEY_SECRET in .env."
+                else "Razorpay API credentials are not configured. Set RAZORPAY_KEY_ID (rzp_test_* or rzp_live_*) and RAZORPAY_KEY_SECRET."
             ),
         }
 
-    if key_id.startswith("rzp_live_") or not key_id.startswith("rzp_test_"):
+    is_test = key_id.startswith("rzp_test_")
+    is_live = key_id.startswith("rzp_live_")
+    if not (is_test or is_live):
         return {
             "configured": False,
-            "mode": "live_blocked",
-            "status_label": "Pending Configuration (Test Mode Only)",
+            "mode": "invalid_key",
+            "status_label": "Pending Configuration (Invalid Key)",
             "webhook_configured": False,
-            "key_id_masked": f"{key_id[:9]}••••",
+            "key_id_masked": f"{key_id[:9]}••••" if len(key_id) >= 9 else None,
             "payment_link": payment_link or None,
             "payment_link_configured": payment_link_ok,
             "checkout_flow": "payment_link" if payment_link_ok else "unconfigured",
-            "message": "Live Mode Razorpay keys are blocked. Only Test Mode keys (rzp_test_*) are permitted in this demonstration environment.",
+            "message": "Invalid RAZORPAY_KEY_ID format. Must begin with rzp_test_ or rzp_live_.",
         }
 
-    masked = f"{key_id[:12]}••••{key_id[-4:]}" if len(key_id) > 16 else "rzp_test_••••"
+    mode = "live" if is_live else "test"
+    masked = f"{key_id[:12]}••••{key_id[-4:]}" if len(key_id) > 16 else f"{key_id[:9]}••••"
     webhook_ok = bool(webhook_secret and "xxxxxxxx" not in webhook_secret)
     return {
         "configured": True,
-        "mode": "test",
-        "status_label": "Test Mode Active",
+        "mode": mode,
+        "status_label": "Live Mode Active" if is_live else "Test Mode Active",
         "webhook_configured": webhook_ok,
         "key_id_masked": masked,
         "payment_link": payment_link or None,
         "payment_link_configured": payment_link_ok,
-        "checkout_flow": "api_test",
-        "message": "Razorpay Checkout is configured in Test Mode (no real payments are processed).",
+        "checkout_flow": "api_live" if is_live else "api_test",
+        "message": (
+            "Razorpay Checkout is active in LIVE MODE (real payments enabled)."
+            if is_live
+            else "Razorpay Checkout is configured in Test Mode (no real payments are processed)."
+        ),
     }
 
 
@@ -104,13 +111,16 @@ def get_razorpay_client():
 
 
 def create_razorpay_order(order: Order) -> dict:
-    """Create a server-side Razorpay Test-Mode order and store a pending Payment record."""
+    """Create a server-side Razorpay order (Test or Live mode) and store a pending Payment record."""
     if order.payment_status == "paid":
         raise ValueError("This order has already been paid.")
 
     status = get_razorpay_status()
     if not status["configured"]:
         raise RuntimeError(status["message"])
+
+    mode = status["mode"]
+    gateway_label = "Razorpay (Live Mode)" if mode == "live" else "Razorpay (Test Mode)"
 
     existing_created = Payment.query.filter_by(
         order_id=order.id, payment_method="RAZORPAY", status="created"
@@ -122,7 +132,7 @@ def create_razorpay_order(order: Order) -> dict:
             "currency": "INR",
             "key_id": current_app.config["RAZORPAY_KEY_ID"].strip(),
             "order_number": order.order_number,
-            "mode": "test",
+            "mode": mode,
         }
 
     client = get_razorpay_client()
@@ -136,7 +146,7 @@ def create_razorpay_order(order: Order) -> dict:
                 "orevo_order_id": str(order.id),
                 "order_number": order.order_number,
                 "customer_email": order.email,
-                "environment": "test_demo",
+                "environment": mode,
             },
         }
     )
@@ -147,14 +157,14 @@ def create_razorpay_order(order: Order) -> dict:
         transaction_id=tx_id,
         razorpay_order_id=rzp_order["id"],
         payment_method="RAZORPAY",
-        payment_gateway="Razorpay (Test Mode)",
+        payment_gateway=gateway_label,
         amount=order.total_amount,
         currency="INR",
         status="created",
         gateway_response=json.dumps(rzp_order),
     )
     db.session.add(payment)
-    log_audit("razorpay_order_created", "payment", tx_id, f"Razorpay Test order {rzp_order['id']} for {order.order_number}")
+    log_audit("razorpay_order_created", "payment", tx_id, f"Razorpay {mode.upper()} order {rzp_order['id']} for {order.order_number}")
     db.session.commit()
 
     return {
@@ -163,7 +173,7 @@ def create_razorpay_order(order: Order) -> dict:
         "currency": "INR",
         "key_id": current_app.config["RAZORPAY_KEY_ID"].strip(),
         "order_number": order.order_number,
-        "mode": "test",
+        "mode": mode,
     }
 
 
@@ -185,8 +195,12 @@ def verify_and_capture_payment(
 ) -> Payment:
     """
     Verify Razorpay HMAC SHA-256 signature server-side, prevent duplicate processing,
-    and update Payment + Order statuses atomically.
+    and update Payment + Order statuses atomically under row lock.
     """
+    locked_order = Order.query.filter_by(id=order.id).with_for_update().first()
+    if locked_order:
+        order = locked_order
+
     if order.payment_status == "paid":
         raise ValueError("Duplicate payment blocked: order is already marked as paid.")
 
@@ -206,6 +220,9 @@ def verify_and_capture_payment(
         db.session.commit()
         raise ValueError("Payment signature verification failed.")
 
+    status = get_razorpay_status()
+    gateway_label = "Razorpay (Live Mode)" if status.get("mode") == "live" else "Razorpay (Test Mode)"
+
     payment = Payment.query.filter_by(
         order_id=order.id, razorpay_order_id=razorpay_order_id
     ).first()
@@ -215,7 +232,7 @@ def verify_and_capture_payment(
             transaction_id=f"TXN-{uuid.uuid4().hex[:12].upper()}",
             razorpay_order_id=razorpay_order_id,
             payment_method="RAZORPAY",
-            payment_gateway="Razorpay (Test Mode)",
+            payment_gateway=gateway_label,
             amount=order.total_amount,
             currency="INR",
         )
@@ -240,7 +257,7 @@ def verify_and_capture_payment(
         )
     )
 
-    log_audit("payment_verified", "payment", payment.transaction_id, f"Verified Test payment {razorpay_payment_id} for {order.order_number}")
+    log_audit("payment_verified", "payment", payment.transaction_id, f"Verified payment {razorpay_payment_id} ({status.get('mode')}) for {order.order_number}")
     db.session.commit()
     return payment
 

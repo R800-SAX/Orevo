@@ -249,8 +249,9 @@ def custom_order_confirmation(reference_number):
 
 
 @web_bp.route("/media/uploads/<path:subpath>")
+@web_bp.route("/static/uploads/<path:subpath>")
 def serve_persistent_upload(subpath):
-    """Serve persisted customer previews/designs safely from PERSISTENT_UPLOAD_DIR."""
+    """Serve persisted customer designs & product uploads safely from PERSISTENT_UPLOAD_DIR."""
     ext = subpath.rsplit(".", 1)[-1].lower() if "." in subpath else ""
     as_attach = ext in ("svg", "pdf")
     return send_from_directory(
@@ -318,6 +319,20 @@ def admin_categories():
 @admin_required
 def admin_orders():
     return render_template("admin/orders.html", active_nav="orders")
+
+
+@web_bp.route("/admin/payments")
+@login_required
+@admin_required
+def admin_payments():
+    return render_template("admin/payments.html", active_nav="payments")
+
+
+@web_bp.route("/admin/shipping")
+@login_required
+@admin_required
+def admin_shipping():
+    return render_template("admin/shipping.html", active_nav="shipping")
 
 
 @web_bp.route("/admin/customers")

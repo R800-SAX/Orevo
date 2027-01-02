@@ -221,6 +221,17 @@ async function viewOrderModal(id, keepOpen = false) {
             <input type="text" id="odNoteInput" placeholder="Optional customer update note..." class="form-control form-control-sm orevo-input">
             <button class="btn btn-orevo btn-sm text-nowrap" onclick="saveModalStatus(${o.id})">Update &amp; Notify</button>
           </div>
+          <div class="border-top pt-2 mt-2 small">
+            <div class="eyebrow mb-1">SHIPROCKET LOGISTICS</div>
+            ${o.latest_shipment ? `
+              <div class="font-mono">AWB: ${OREVO.esc(o.latest_shipment.awb_code || 'Pending')} (${OREVO.esc(o.latest_shipment.courier_name || o.latest_shipment.shipment_status)})</div>
+              <div class="d-flex flex-wrap gap-1 mt-1">
+                ${!o.latest_shipment.awb_code ? `<button class="btn btn-orevo-outline btn-sm py-0" onclick="shipAction('/api/admin/shipments/${o.latest_shipment.id}/awb', ${o.id})">Assign AWB</button>` : ''}
+                ${!o.latest_shipment.label_url ? `<button class="btn btn-orevo-outline btn-sm py-0" onclick="shipAction('/api/admin/shipments/${o.latest_shipment.id}/label', ${o.id})">Label</button>` : `<a href="${OREVO.esc(o.latest_shipment.label_url)}" target="_blank" class="btn btn-outline-dark btn-sm rounded-0 py-0">Label ↗</a>`}
+                ${o.latest_shipment.awb_code ? `<button class="btn btn-orevo-outline btn-sm py-0" onclick="shipAction('/api/admin/shipments/${o.latest_shipment.id}/track', ${o.id})">Sync Tracking</button>` : ''}
+              </div>
+            ` : `<button class="btn btn-orevo-outline btn-sm py-0" onclick="shipAction('/api/admin/orders/${o.id}/shipment', ${o.id})">Create Shiprocket Shipment</button>`}
+          </div>
         </div>
       </div>
     </div>
@@ -288,6 +299,15 @@ async function saveModalStatus(id) {
     OREVO.toast(res.message);
     await loadOrders();
     await viewOrderModal(id, true);
+  } catch (err) { OREVO.toast(err.message, true); }
+}
+
+async function shipAction(url, orderId) {
+  try {
+    const res = await OREVO.api(url, { method: 'POST' });
+    OREVO.toast(res.message || 'Shipment updated.');
+    await loadOrders();
+    await viewOrderModal(orderId, true);
   } catch (err) { OREVO.toast(err.message, true); }
 }
 </script>

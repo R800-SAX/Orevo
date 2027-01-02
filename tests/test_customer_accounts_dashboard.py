@@ -146,7 +146,10 @@ def test_full_customer_account_verification_guest_linking_and_tracking(
         assert len(pre_orders) == 0
 
         # Extract 6-digit OTP from sent verification email & verify
-        verify_mail = next(m for m in sent_emails if m["to"] == "riya.guest@example.com")
+        verify_mail = next(
+            m for m in sent_emails
+            if m["to"] == "riya.guest@example.com" and "Verification Code (OTP):" in (m.get("text") or "")
+        )
         otp_match = re.search(r"Verification Code \(OTP\):\s*(\d{6})", verify_mail["text"])
         assert otp_match is not None
         ver_res = client.post("/api/auth/verify-email", json={"otp": otp_match.group(1)})

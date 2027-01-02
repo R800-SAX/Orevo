@@ -174,14 +174,22 @@ def test_razorpay_test_mode_guard_and_pending_configuration(app, client):
     assert st.get_json()["razorpay"]["status_label"] == "Test Mode Active"
     assert st.get_json()["razorpay"]["mode"] == "test"
 
-    # Live Mode keys must be strictly blocked
+    # Live Mode keys must also be supported cleanly alongside Test Mode
     orig_key = app.config["RAZORPAY_KEY_ID"]
     try:
-        app.config["RAZORPAY_KEY_ID"] = "rzp_live_blocked_12345"
+        app.config["RAZORPAY_KEY_ID"] = "rzp_live_valid_1234567890"
         live_check = client.get("/api/payments/status")
         assert live_check.status_code == 200
-        assert live_check.get_json()["razorpay"]["configured"] is False
-        assert live_check.get_json()["razorpay"]["mode"] == "live_blocked"
+        assert live_check.get_json()["razorpay"]["configured"] is True
+        assert live_check.get_json()["razorpay"]["mode"] == "live"
+        assert live_check.get_json()["razorpay"]["status_label"] == "Live Mode Active"
+
+        # Invalid key prefix must be rejected as Pending Configuration
+        app.config["RAZORPAY_KEY_ID"] = "bad_prefix_key"
+        bad_check = client.get("/api/payments/status")
+        assert bad_check.status_code == 200
+        assert bad_check.get_json()["razorpay"]["configured"] is False
+        assert bad_check.get_json()["razorpay"]["mode"] == "invalid_key"
 
         # Unconfigured keys must report Pending Configuration
         app.config["RAZORPAY_KEY_ID"] = ""

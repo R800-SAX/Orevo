@@ -1,0 +1,92 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Payment Management — OREVO Admin{% endblock %}
+{% block page_heading %}PAYMENT MANAGEMENT{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-md-5"><input type="text" id="paySearch" placeholder="Search TXN ID, RZP Payment ID, Order #, or Email..." class="form-control orevo-input"></div>
+    <div class="col-md-3">
+      <select id="payMethodFilter" class="form-select orevo-select">
+        <option value="">All Payment Methods</option>
+        <option value="RAZORPAY">RAZORPAY</option>
+        <option value="COD">COD</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <select id="payStatusFilter" class="form-select orevo-select">
+        <option value="">All Payment Statuses</option>
+        <option value="paid">PAID</option>
+        <option value="pending">PENDING</option>
+        <option value="created">CREATED</option>
+        <option value="failed">FAILED</option>
+        <option value="refunded">REFUNDED</option>
+      </select>
+    </div>
+    <div class="col-md-1"><button onclick="loadPayments()" class="btn btn-orevo w-100">Go</button></div>
+  </div>
+</div>
+
+<div class="surface-card p-0">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark">
+        <tr><th>Transaction ID</th><th>Order #</th><th>Customer</th><th>Gateway / Mode</th><th>Razorpay ID</th><th>Amount</th><th>Status</th><th>Update</th></tr>
+      </thead>
+      <tbody id="paymentsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadPayments);
+document.getElementById('paySearch').addEventListener('input', loadPayments);
+document.getElementById('payMethodFilter').addEventListener('change', loadPayments);
+document.getElementById('payStatusFilter').addEventListener('change', loadPayments);
+
+async function loadPayments() {
+  const qs = new URLSearchParams();
+  const q = document.getElementById('paySearch').value.trim();
+  const m = document.getElementById('payMethodFilter').value;
+  const s = document.getElementById('payStatusFilter').value;
+  if (q) qs.set('q', q);
+  if (m) qs.set('method', m);
+  if (s) qs.set('status', s);
+
+  const res = await OREVO.api('/api/admin/payments?' + qs.toString());
+  const tbody = document.getElementById('paymentsBody');
+  tbody.innerHTML = res.payments.length ? res.payments.map(p => `
+    <tr>
+      <td class="font-mono small fw-bold">${OREVO.esc(p.transaction_id)}<div class="text-muted fw-normal">${(p.created_at || '').slice(0, 10)}</div></td>
+      <td class="font-mono small"><a href="/admin/orders" class="text-decoration-underline">${OREVO.esc(p.order_number || '#' + p.order_id)}</a></td>
+      <td class="small"><div>${OREVO.esc(p.customer_name || '')}</div><div class="text-muted">${OREVO.esc(p.customer_email || '')}</div></td>
+      <td class="small"><span class="badge bg-dark rounded-0">${OREVO.esc(p.payment_method)}</span> <span class="text-muted">${OREVO.esc(p.payment_gateway)}</span></td>
+      <td class="font-mono small">${OREVO.esc(p.razorpay_payment_id || p.razorpay_order_id || '—')}</td>
+      <td class="font-mono fw-semibold">${OREVO.formatINR(p.amount)}</td>
+      <td><span class="badge rounded-0 ${p.status==='paid'?'bg-success':(p.status==='failed'||p.status==='refunded'?'bg-danger':'bg-warning text-dark')}">${OREVO.esc(p.status.toUpperCase())}</span></td>
+      <td>
+        <div class="d-flex gap-1">
+          <select id="paySt_${p.id}" class="form-select form-select-sm orevo-select" style="width:120px;">
+            ${['created','pending','paid','failed','refunded'].map(st => `<option value="${st}" ${p.status===st?'selected':''}>${st.toUpperCase()}</option>`).join('')}
+          </select>
+          <button onclick="updatePayment(${p.id})" class="btn btn-orevo btn-sm">Save</button>
+        </div>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="8" class="text-center py-4 text-muted">No payment records found.</td></tr>';
+}
+
+async function updatePayment(id) {
+  const status = document.getElementById('paySt_' + id).value;
+  try {
+    const res = await OREVO.api(`/api/admin/payments/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
+    OREVO.toast(res.message);
+    loadPayments();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+}
+</script>
+{% endblock %}

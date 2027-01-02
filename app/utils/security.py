@@ -117,7 +117,7 @@ def save_uploaded_image(file_storage, subfolder: str = "products") -> str:
     unique_name = f"{uuid.uuid4().hex}.{ext}"
     save_path = os.path.join(target_dir, unique_name)
     file_storage.save(save_path)
-    return f"/static/uploads/{subfolder}/{unique_name}"
+    return f"/media/uploads/{subfolder}/{unique_name}"
 
 
 def save_design_upload(file_storage) -> dict:

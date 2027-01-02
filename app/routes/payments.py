@@ -12,6 +12,7 @@ from app.services.payment_service import (
 )
 from app.services.inventory_service import restore_stock_for_order
 from app.services.notification_service import dispatch_payment_confirmed_notifications
+from app.services.shipping_service import auto_create_shipment_for_confirmed_order
 
 payments_bp = Blueprint("payments", __name__, url_prefix="/api/payments")
 
@@ -91,7 +92,7 @@ def create_payment_order():
         return jsonify({"error": str(exc), "code": "RAZORPAY_NOT_CONFIGURED", "status_label": "Pending Configuration"}), 503
     except Exception as exc:
         current_app.logger.error(f"Razorpay create-order error: {exc}")
-        return jsonify({"error": "Failed to initialize Razorpay Test Mode order."}), 502
+        return jsonify({"error": "Failed to initialize Razorpay order."}), 502
 
     return jsonify({"payment_order": payload}), 200
 
@@ -132,9 +133,10 @@ def verify_payment():
 
     _sync_after_payment(order, payment)
     _notify_payment_confirmed(order, payment=payment)
+    auto_create_shipment_for_confirmed_order(order)
     return jsonify(
         {
-            "message": "Test payment verified successfully.",
+            "message": "Payment verified successfully.",
             "order": order.to_dict(),
             "payment": payment.to_dict(),
         }
@@ -201,6 +203,7 @@ def razorpay_webhook():
         if order:
             if result.get("status") == "paid":
                 _notify_payment_confirmed(order)
+                auto_create_shipment_for_confirmed_order(order)
             elif result.get("status") == "refunded":
                 restore_stock_for_order(order, change_type="refund_restore")
                 db.session.commit()

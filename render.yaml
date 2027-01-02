@@ -93,5 +93,9 @@ services:
         sync: false
       - key: SHIPROCKET_PICKUP_PINCODE
         value: "302001"
+      - key: SHIPROCKET_PICKUP_LOCATION
+        value: Primary
+      - key: SHIPROCKET_WEBHOOK_SECRET
+        sync: false
       - key: PERSISTENT_UPLOAD_DIR
         sync: false

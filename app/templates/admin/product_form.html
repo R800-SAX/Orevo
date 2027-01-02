@@ -88,7 +88,14 @@
         {% for img in product.images %}
         <div class="border p-1 bg-white text-center">
           <img src="{{ img.image_url }}" style="width:90px;height:110px;object-fit:cover;">
-          <button type="button" onclick="removeProdImg({{ product.id }}, {{ img.id }}, this)" class="btn btn-link text-danger d-block w-100 p-0 small">Remove</button>
+          <div class="mt-1">
+            {% if img.is_primary %}
+              <span class="badge bg-dark rounded-0 d-block mb-1" style="font-size:10px;">PRIMARY</span>
+            {% else %}
+              <button type="button" onclick="setPrimaryImg({{ product.id }}, {{ img.id }})" class="btn btn-outline-dark btn-sm rounded-0 d-block w-100 py-0 mb-1" style="font-size:10px;">Set Primary</button>
+            {% endif %}
+            <button type="button" onclick="removeProdImg({{ product.id }}, {{ img.id }}, this)" class="btn btn-link text-danger d-block w-100 p-0 small">Remove</button>
+          </div>
         </div>
         {% endfor %}
       </div>
@@ -106,6 +113,12 @@
 {% block scripts %}
 <script>
 const editId = {{ product.id if product else 'null' }};
+
+async function setPrimaryImg(pid, imgId) {
+  await OREVO.api(`/api/admin/products/${pid}/images/${imgId}/primary`, { method: 'PUT' });
+  OREVO.toast('Primary image updated.');
+  window.location.reload();
+}
 
 async function removeProdImg(pid, imgId, btn) {
   await OREVO.api(`/api/admin/products/${pid}/images/${imgId}`, { method: 'DELETE' });

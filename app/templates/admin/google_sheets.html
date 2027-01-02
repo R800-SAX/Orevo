@@ -11,7 +11,7 @@
       <div class="d-flex flex-wrap gap-2">
         <button onclick="gsAction('/api/admin/sheets/test')" class="btn btn-orevo-outline btn-sm">TEST CONNECTION</button>
         <button onclick="gsAction('/api/admin/sheets/sync')" class="btn btn-orevo btn-sm">MANUAL FULL SYNC</button>
-        <button onclick="gsAction('/api/admin/sheets/retry')" class="btn btn-orevo-outline btn-sm">RETRY FAILED</button>
+        <button onclick="gsAction('/api/admin/sheets/retry')" class="btn btn-orevo-outline btn-sm">RECOVER PENDING &amp; RETRY FAILED</button>
       </div>
     </div>
   </div>
@@ -32,6 +32,16 @@
       </div>
       <button type="submit" class="btn btn-orevo">SAVE CONFIGURATION</button>
     </form>
+  </div>
+</div>
+
+<div class="surface-card p-0">
+  <div class="p-3 border-bottom fw-bold">PENDING / FAILED SYNC QUEUE</div>
+  <div class="table-responsive mb-4">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>Queue ID</th><th>Entity</th><th>Action</th><th>Status</th><th>Retries</th><th>Error</th></tr></thead>
+      <tbody id="gsQueueBody"></tbody>
+    </table>
   </div>
 </div>
 
@@ -60,6 +70,16 @@ async function loadSheets() {
     <div class="mb-1"><strong>Last Sync Time:</strong> <span class="font-mono">${s.last_sync_at || 'Not synced yet'}</span></div>
     <div><strong>Pending Queue:</strong> ${s.pending_count} · <strong>Failed Queue:</strong> <span class="text-danger">${s.failed_count}</span></div>
   `;
+  document.getElementById('gsQueueBody').innerHTML = (s.queue_items && s.queue_items.length) ? s.queue_items.map(q => `
+    <tr>
+      <td class="font-mono small">#${q.id}</td>
+      <td class="small">${OREVO.esc(q.entity_type)} #${OREVO.esc(q.entity_id)}</td>
+      <td class="small">${OREVO.esc(q.action)}</td>
+      <td><span class="badge ${q.status==='failed'?'bg-danger':'bg-warning text-dark'} rounded-0">${OREVO.esc(q.status)}</span></td>
+      <td class="font-mono small">${q.retry_count}/${q.max_retries}</td>
+      <td class="small text-muted">${OREVO.esc(q.last_error || 'Awaiting Google Sheets credentials')}</td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" class="text-center py-3 text-muted">No pending or failed sync tasks in queue.</td></tr>';
   document.getElementById('gsLogsBody').innerHTML = s.recent_logs.length ? s.recent_logs.map(l => `
     <tr>
       <td class="font-mono small">${(l.created_at || '').slice(0, 19).replace('T', ' ')}</td>

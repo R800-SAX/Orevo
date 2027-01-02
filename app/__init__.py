@@ -1,3 +1,4 @@
+import logging
 import os
 from flask import Flask, request, jsonify, render_template, session
 from flask_login import current_user, logout_user
@@ -16,6 +17,11 @@ def create_app(config_name: str = None) -> Flask:
     app.config.from_object(cfg_class)
     if not app.config.get("TESTING"):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+        if not app.logger.handlers:
+            handler = logging.StreamHandler()
+            handler.setLevel(logging.INFO)
+            app.logger.addHandler(handler)
+        app.logger.setLevel(logging.INFO)
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     os.makedirs(os.path.join(app.root_path, "static", "images"), exist_ok=True)
@@ -213,6 +219,13 @@ def create_app(config_name: str = None) -> Flask:
         from app.seed import seed_initial_data
         seed_initial_data()
         print("OREVO seed data applied.")
+
+    @app.cli.command("sync-sheets")
+    def sync_sheets_command():
+        """Process all pending and failed Google Sheets sync queue items."""
+        from app.services.google_sheets_service import retry_failed_sync_tasks
+        res = retry_failed_sync_tasks()
+        print("Google Sheets queue recovery result:", res)
 
     @app.cli.command("setup-mysql")
     def setup_mysql_command():

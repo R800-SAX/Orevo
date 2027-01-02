@@ -97,6 +97,12 @@ class Order(db.Model):
         cascade="all, delete-orphan",
         order_by="OrderNotification.created_at.desc()",
     )
+    shipments = db.relationship(
+        "Shipment",
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="Shipment.created_at.desc()",
+    )
 
     def notification_summary(self) -> dict:
         email_rows = [n for n in self.notifications if n.channel == "email"]
@@ -137,6 +143,7 @@ class Order(db.Model):
             "notes": self.notes,
             "items": [item.to_dict() for item in self.items],
             "payments": [p.to_dict() for p in self.payments],
+            "latest_shipment": self.shipments[0].to_dict() if self.shipments else None,
             "notification_summary": self.notification_summary(),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
@@ -144,6 +151,7 @@ class Order(db.Model):
         if include_details:
             data["status_history"] = [h.to_dict() for h in self.status_history]
             data["notifications"] = [n.to_dict() for n in self.notifications]
+            data["shipments"] = [s.to_dict() for s in self.shipments]
         return data
 
 
@@ -319,4 +327,51 @@ class OrderNotification(db.Model):
             "last_attempt_at": self.last_attempt_at.isoformat() if self.last_attempt_at else None,
             "sent_at": self.sent_at.isoformat() if self.sent_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class Shipment(db.Model):
+    __tablename__ = "shipments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    shiprocket_order_id = db.Column(db.String(80), nullable=True, index=True)
+    shiprocket_shipment_id = db.Column(db.String(80), nullable=True, index=True)
+    awb_code = db.Column(db.String(100), nullable=True, index=True)
+    courier_company_id = db.Column(db.Integer, nullable=True)
+    courier_name = db.Column(db.String(120), nullable=True)
+    shipment_status = db.Column(db.String(60), nullable=False, default="created", index=True)
+    is_return = db.Column(db.Boolean, nullable=False, default=False)
+    label_url = db.Column(db.String(500), nullable=True)
+    manifest_url = db.Column(db.String(500), nullable=True)
+    tracking_url = db.Column(db.String(500), nullable=True)
+    pickup_scheduled_date = db.Column(db.String(60), nullable=True)
+    last_checkpoint = db.Column(db.String(255), nullable=True)
+    tracking_payload_json = db.Column(db.Text, nullable=True)
+    notes = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+
+    order = db.relationship("Order", back_populates="shipments")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "order_id": self.order_id,
+            "order_number": self.order.order_number if self.order else None,
+            "shiprocket_order_id": self.shiprocket_order_id,
+            "shiprocket_shipment_id": self.shiprocket_shipment_id,
+            "awb_code": self.awb_code,
+            "courier_company_id": self.courier_company_id,
+            "courier_name": self.courier_name,
+            "shipment_status": self.shipment_status,
+            "is_return": self.is_return,
+            "label_url": self.label_url,
+            "manifest_url": self.manifest_url,
+            "tracking_url": self.tracking_url,
+            "pickup_scheduled_date": self.pickup_scheduled_date,
+            "last_checkpoint": self.last_checkpoint,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

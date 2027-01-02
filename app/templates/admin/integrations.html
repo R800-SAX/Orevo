@@ -52,17 +52,16 @@ async function loadIntegrations() {
           <div><strong>Key ID:</strong> <span class="font-mono">${razorpay.key_id_masked || 'Not configured'}</span></div>
           <div><strong>Webhook Secret:</strong> <span class="font-mono">${razorpay.webhook_configured ? 'Configured' : 'Pending'}</span></div>
           <div><strong>Razorpay.me Link:</strong> ${razorpay.payment_link_configured ? `<a href="${razorpay.payment_link}" target="_blank" rel="noopener noreferrer" class="font-mono text-decoration-underline">${razorpay.payment_link}</a>` : '<span class="font-mono text-muted">Not configured</span>'}</div>
-          <div><strong>Live Mode Guard:</strong> <span class="badge bg-dark rounded-0">BLOCKED (DEMO ONLY)</span></div>
+          <div><strong>Environment Support:</strong> <span class="badge bg-dark rounded-0">${razorpay.mode === 'live' ? 'LIVE MODE' : (razorpay.mode === 'test' ? 'TEST MODE' : 'TEST & LIVE READY')}</span></div>
         </div>
         <div class="p-2 bg-light border small text-muted mb-3">${razorpay.message}</div>
         ${!razorpay.configured ? `
           <div class="small border-top pt-3">
-            <strong>Setup Steps (.env):</strong>
+            <strong>Setup Steps (.env / Render):</strong>
             <ol class="ps-3 mb-0 mt-1 text-muted">
-              <li>Create Test Keys in Razorpay Dashboard (Test Mode).</li>
-              <li>Set <code>RAZORPAY_KEY_ID=rzp_test_...</code></li>
-              <li>Set <code>RAZORPAY_KEY_SECRET=...</code></li>
-              <li>Restart Flask server to activate Test Checkout.</li>
+              <li>Create Test (<code>rzp_test_*</code>) or Live (<code>rzp_live_*</code>) keys in Razorpay Dashboard.</li>
+              <li>Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, and <code>RAZORPAY_WEBHOOK_SECRET</code>.</li>
+              <li>Restart server to activate direct Razorpay Checkout.</li>
             </ol>
           </div>
         ` : ''}

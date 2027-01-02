@@ -140,6 +140,8 @@ class BaseConfig:
     SHIPROCKET_PASSWORD = os.environ.get("SHIPROCKET_PASSWORD", "")
     SHIPROCKET_API_TOKEN = os.environ.get("SHIPROCKET_API_TOKEN", "")
     SHIPROCKET_PICKUP_PINCODE = os.environ.get("SHIPROCKET_PICKUP_PINCODE", "302001")
+    SHIPROCKET_PICKUP_LOCATION = os.environ.get("SHIPROCKET_PICKUP_LOCATION", "Primary")
+    SHIPROCKET_WEBHOOK_SECRET = os.environ.get("SHIPROCKET_WEBHOOK_SECRET", "")
 
     # Optional Estimated Delivery Timeframe (leave blank if not configured)
     ESTIMATED_DELIVERY_TIMEFRAME = os.environ.get("ESTIMATED_DELIVERY_TIMEFRAME", "")

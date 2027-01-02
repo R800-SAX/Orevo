@@ -291,6 +291,16 @@ def create_order_from_cart(
             current_app.logger.warning(f"Customer in-app notification error: {exc}")
 
     _trigger_sheets_sync(order)
+    if method == "COD":
+        try:
+            dispatch_payment_confirmed_notifications(order)
+        except Exception as exc:
+            current_app.logger.warning(f"COD confirmation notification error for {order.order_number}: {exc}")
+        try:
+            from app.services.shipping_service import auto_create_shipment_for_confirmed_order
+            auto_create_shipment_for_confirmed_order(order)
+        except Exception as exc:
+            current_app.logger.warning(f"COD Shiprocket auto-create warning: {exc}")
     return order
 
 
@@ -387,5 +397,14 @@ def update_order_status(
             )
     except Exception as exc:
         current_app.logger.warning(f"Notification dispatch error on order update {order.order_number}: {exc}")
+
+    if new_status == "confirmed" and old_status != "confirmed":
+        try:
+            from app.services.shipping_service import auto_create_shipment_for_confirmed_order
+            auto_create_shipment_for_confirmed_order(order)
+        except Exception as exc:
+            current_app.logger.warning(f"Order confirmation Shiprocket auto-create warning: {exc}")
+
+    return order
 
     return order

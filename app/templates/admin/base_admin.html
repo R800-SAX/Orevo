@@ -77,6 +77,8 @@
         <a href="{{ url_for('web.admin_products') }}" class="admin-nav-link {% if active_nav=='products' %}active{% endif %}"><i class="bi bi-box-seam"></i> Products</a>
         <a href="{{ url_for('web.admin_categories') }}" class="admin-nav-link {% if active_nav=='categories' %}active{% endif %}"><i class="bi bi-tags"></i> Categories</a>
         <a href="{{ url_for('web.admin_orders') }}" class="admin-nav-link {% if active_nav=='orders' %}active{% endif %}"><i class="bi bi-receipt"></i> Orders</a>
+        <a href="{{ url_for('web.admin_payments') }}" class="admin-nav-link {% if active_nav=='payments' %}active{% endif %}"><i class="bi bi-credit-card"></i> Payments</a>
+        <a href="{{ url_for('web.admin_shipping') }}" class="admin-nav-link {% if active_nav=='shipping' %}active{% endif %}"><i class="bi bi-truck"></i> Shipping &amp; Tracking</a>
         <a href="{{ url_for('web.admin_custom_bulk_orders') }}" class="admin-nav-link {% if active_nav=='custom_bulk' %}active{% endif %}"><i class="bi bi-palette"></i> Custom Design Requests</a>
         <a href="{{ url_for('web.admin_customers') }}" class="admin-nav-link {% if active_nav=='customers' %}active{% endif %}"><i class="bi bi-people"></i> Customers</a>
         <a href="{{ url_for('web.admin_inventory') }}" class="admin-nav-link {% if active_nav=='inventory' %}active{% endif %}"><i class="bi bi-layers"></i> Inventory</a>

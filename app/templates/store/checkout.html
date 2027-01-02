@@ -82,11 +82,11 @@
               <div class="flex-grow-1">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                   <div class="fw-semibold">Online Payment via Razorpay</div>
-                  <span id="rzpOptionTag" class="badge bg-dark rounded-0" style="font-size:10px;">TEST MODE</span>
+                  <span id="rzpOptionTag" class="badge bg-dark rounded-0" style="font-size:10px;">RAZORPAY</span>
                 </div>
-                <div class="small text-muted">UPI, Cards, NetBanking &amp; Wallets (Test Mode Only · No Real Charges)</div>
+                <div class="small text-muted">UPI, Cards, NetBanking &amp; Wallets via Razorpay Secure Checkout</div>
                 <div id="rzpPendingBanner" class="alert alert-warning rounded-0 small py-2 px-3 mt-2 mb-0 d-none">
-                  <strong>Integration Status: Pending Configuration</strong> — Razorpay Test Mode API credentials (<code>rzp_test_*</code>) are not configured yet. Please select Cash on Delivery (COD) or configure Test Mode keys in <code>.env</code>.
+                  <strong>Integration Status: Pending Configuration</strong> — Razorpay API credentials (<code>rzp_test_*</code> or <code>rzp_live_*</code>) are not configured yet. Please select Cash on Delivery (COD · Jaipur only) or configure Razorpay keys in environment variables.
                 </div>
                 <div id="rzpLinkBanner" class="border-start border-dark border-2 bg-light small py-2 px-3 mt-2 mb-0 d-none">
                   <strong>Razorpay Checkout Connected</strong> — After placing your order, click <strong>Pay via Razorpay</strong> (<span id="rzpLinkDisplay" class="font-mono"></span>) on the next screen and submit your Transaction / UTR Reference for verification.
@@ -176,10 +176,11 @@ async function loadRazorpayGatewayStatus() {
     const linkBanner = document.getElementById('rzpLinkBanner');
     const linkDisplay = document.getElementById('rzpLinkDisplay');
     if (r.configured) {
-      badge.textContent = 'RAZORPAY TEST MODE ACTIVE';
-      badge.className = 'badge bg-dark rounded-0 font-mono';
-      tag.textContent = 'TEST MODE ONLY';
-      tag.className = 'badge bg-dark rounded-0';
+      const isLive = r.mode === 'live';
+      badge.textContent = isLive ? 'RAZORPAY LIVE MODE ACTIVE' : 'RAZORPAY TEST MODE ACTIVE';
+      badge.className = `badge ${isLive ? 'bg-success' : 'bg-dark'} rounded-0 font-mono`;
+      tag.textContent = isLive ? 'LIVE CHECKOUT' : 'TEST MODE';
+      tag.className = `badge ${isLive ? 'bg-success' : 'bg-dark'} rounded-0`;
       banner.classList.add('d-none');
       linkBanner.classList.add('d-none');
     } else if (r.payment_link_configured && r.payment_link) {

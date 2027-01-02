@@ -1,9 +1,9 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from flask_login import current_user
 from sqlalchemy import or_
-from app.extensions import db
+from app.extensions import db, csrf
 from app.models import Product, Category, ProductVariant, ProductReview, Order, OrderItem
-from app.services.shipping_service import check_product_delivery_availability
+from app.services.shipping_service import check_product_delivery_availability, process_shiprocket_webhook
 from app.utils.security import is_valid_email, rate_limit, log_audit
 
 products_bp = Blueprint("products", __name__, url_prefix="/api")
@@ -177,6 +177,26 @@ def check_product_delivery(product_id):
         return jsonify({"error": str(exc), "unavailable": True}), 503
 
     return jsonify(result), 200
+
+
+@products_bp.route("/shipping/webhook", methods=["POST"])
+@csrf.exempt
+def shiprocket_tracking_webhook():
+    """Inbound Shiprocket courier tracking webhook."""
+    expected_secret = (current_app.config.get("SHIPROCKET_WEBHOOK_SECRET") or "").strip()
+    if expected_secret:
+        provided = (
+            request.headers.get("X-Api-Key")
+            or request.headers.get("X-Shiprocket-Token")
+            or request.args.get("token")
+            or ""
+        ).strip()
+        if provided != expected_secret:
+            return jsonify({"error": "Invalid Shiprocket webhook token."}), 401
+
+    payload = request.get_json(silent=True) or {}
+    result = process_shiprocket_webhook(payload)
+    return jsonify({"status": "ok", "result": result}), 200
 
 
 @products_bp.route("/categories", methods=["GET"])

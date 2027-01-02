@@ -26,15 +26,26 @@ from app.models import (
     CustomOrder,
     BulkOrderEnquiry,
     UploadedDesign,
+    Shipment,
     ENQUIRY_STATUSES,
     ORDER_STATUS_LABELS,
 )
+from app.models.user import utcnow
 from app.services.analytics_service import get_financial_summary, get_charts_data
 from app.services.inventory_service import adjust_variant_stock, get_low_stock_variants
 from app.services.order_service import update_order_status
 from app.services.notification_service import (
     retry_failed_notifications_for_order,
     retry_single_notification,
+)
+from app.services.shipping_service import (
+    get_shiprocket_status,
+    create_shiprocket_shipment,
+    generate_shiprocket_awb,
+    generate_shiprocket_label,
+    sync_shiprocket_tracking,
+    cancel_shiprocket_shipment,
+    create_shiprocket_return,
 )
 from app.services.excel_export_service import generate_excel_report
 from app.services.integrations_service import get_all_integrations_status
@@ -439,9 +450,29 @@ def admin_delete_product_image(product_id, image_id):
     img = ProductImage.query.filter_by(id=image_id, product_id=product_id).first()
     if not img:
         return jsonify({"error": "Image not found."}), 404
+    was_primary = img.is_primary
     db.session.delete(img)
+    db.session.flush()
+    if was_primary:
+        nxt = ProductImage.query.filter_by(product_id=product_id).order_by(ProductImage.sort_order.asc(), ProductImage.id.asc()).first()
+        if nxt:
+            nxt.is_primary = True
     db.session.commit()
     return jsonify({"message": "Image removed."}), 200
+
+
+@admin_api_bp.route("/products/<int:product_id>/images/<int:image_id>/primary", methods=["PUT"])
+@login_required
+@admin_required
+def admin_set_primary_product_image(product_id, image_id):
+    img = ProductImage.query.filter_by(id=image_id, product_id=product_id).first()
+    if not img:
+        return jsonify({"error": "Image not found."}), 404
+    ProductImage.query.filter_by(product_id=product_id).update({"is_primary": False})
+    img.is_primary = True
+    img.sort_order = 0
+    db.session.commit()
+    return jsonify({"message": "Primary product image updated."}), 200
 
 
 @admin_api_bp.route("/products/<int:product_id>", methods=["DELETE"])
@@ -1057,8 +1088,193 @@ def admin_delete_expense(expense_id):
 @login_required
 @admin_required
 def admin_list_payments():
-    payments = Payment.query.order_by(Payment.created_at.desc()).limit(100).all()
-    return jsonify({"payments": [p.to_dict() for p in payments]}), 200
+    status = (request.args.get("status") or "").strip().lower()
+    method = (request.args.get("method") or "").strip().upper()
+    q = (request.args.get("q") or "").strip()
+    query = Payment.query.join(Order)
+    if status:
+        query = query.filter(Payment.status == status)
+    if method:
+        query = query.filter(Payment.payment_method == method)
+    if q:
+        pat = f"%{q}%"
+        query = query.filter(
+            (Payment.transaction_id.ilike(pat))
+            | (Payment.razorpay_payment_id.ilike(pat))
+            | (Payment.razorpay_order_id.ilike(pat))
+            | (Order.order_number.ilike(pat))
+            | (Order.email.ilike(pat))
+        )
+    payments = query.order_by(Payment.created_at.desc()).limit(200).all()
+    items = []
+    for p in payments:
+        d = p.to_dict()
+        if p.order:
+            d["customer_name"] = p.order.full_name
+            d["customer_email"] = p.order.email
+            d["order_status"] = p.order.order_status
+        items.append(d)
+    return jsonify({"payments": items}), 200
+
+
+@admin_api_bp.route("/payments/<int:payment_id>", methods=["PUT"])
+@login_required
+@admin_required
+def admin_update_payment(payment_id):
+    payment = db.session.get(Payment, payment_id)
+    if not payment:
+        return jsonify({"error": "Payment record not found."}), 404
+    data = request.get_json(silent=True) or {}
+    new_status = (data.get("status") or "").strip().lower()
+    if new_status not in ("created", "pending", "paid", "failed", "refunded"):
+        return jsonify({"error": "Invalid payment status."}), 400
+
+    order = payment.order
+    if order:
+        target_order_status = order.order_status
+        if new_status == "paid" and order.order_status == "pending":
+            target_order_status = "confirmed"
+        elif new_status == "refunded":
+            target_order_status = "refunded"
+        update_order_status(
+            order,
+            new_status=target_order_status,
+            payment_status=new_status,
+            admin_user_id=current_user.id,
+            note=data.get("note") or f"Payment {payment.transaction_id} marked {new_status} by admin",
+        )
+    else:
+        payment.status = new_status
+        if new_status == "paid":
+            payment.paid_at = payment.paid_at or utcnow()
+        elif new_status == "refunded":
+            payment.refunded_at = payment.refunded_at or utcnow()
+        db.session.commit()
+
+    return jsonify({"message": f"Payment updated to {new_status.upper()}.", "payment": payment.to_dict()}), 200
+
+
+# ---------------- SHIPROCKET SHIPPING & TRACKING ----------------
+
+@admin_api_bp.route("/shipments", methods=["GET"])
+@login_required
+@admin_required
+def admin_list_shipments():
+    shipments = Shipment.query.order_by(Shipment.created_at.desc()).limit(150).all()
+    unshipped_orders = (
+        Order.query.filter(Order.order_status.notin_(["cancelled", "refunded", "delivered"]))
+        .order_by(Order.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    ready_orders = [o.to_dict() for o in unshipped_orders if not any(not s.is_return and s.shipment_status != "cancelled" for s in o.shipments)]
+    return jsonify(
+        {
+            "shiprocket": get_shiprocket_status(),
+            "shipments": [s.to_dict() for s in shipments],
+            "unshipped_orders": ready_orders,
+        }
+    ), 200
+
+
+@admin_api_bp.route("/orders/<int:order_id>/shipment", methods=["POST"])
+@login_required
+@admin_required
+def admin_create_shipment(order_id):
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    try:
+        shipment = create_shiprocket_shipment(order, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": "Shiprocket shipment created.", "shipment": shipment.to_dict()}), 201
+
+
+@admin_api_bp.route("/shipments/<int:shipment_id>/awb", methods=["POST"])
+@login_required
+@admin_required
+def admin_generate_awb(shipment_id):
+    shipment = db.session.get(Shipment, shipment_id)
+    if not shipment:
+        return jsonify({"error": "Shipment not found."}), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        courier_id = _parse_int(data.get("courier_id"), "courier_id")
+        updated = generate_shiprocket_awb(shipment, courier_id=courier_id, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": f"AWB assigned: {updated.awb_code}.", "shipment": updated.to_dict()}), 200
+
+
+@admin_api_bp.route("/shipments/<int:shipment_id>/label", methods=["POST"])
+@login_required
+@admin_required
+def admin_generate_label(shipment_id):
+    shipment = db.session.get(Shipment, shipment_id)
+    if not shipment:
+        return jsonify({"error": "Shipment not found."}), 404
+    try:
+        updated = generate_shiprocket_label(shipment, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": "Shipping label generated.", "shipment": updated.to_dict()}), 200
+
+
+@admin_api_bp.route("/shipments/<int:shipment_id>/track", methods=["POST"])
+@login_required
+@admin_required
+def admin_sync_tracking(shipment_id):
+    shipment = db.session.get(Shipment, shipment_id)
+    if not shipment:
+        return jsonify({"error": "Shipment not found."}), 404
+    try:
+        updated = sync_shiprocket_tracking(shipment, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": f"Tracking synced ({updated.shipment_status}).", "shipment": updated.to_dict()}), 200
+
+
+@admin_api_bp.route("/shipments/<int:shipment_id>/cancel", methods=["POST"])
+@login_required
+@admin_required
+def admin_cancel_shipment(shipment_id):
+    shipment = db.session.get(Shipment, shipment_id)
+    if not shipment:
+        return jsonify({"error": "Shipment not found."}), 404
+    try:
+        updated = cancel_shiprocket_shipment(shipment, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": "Shipment cancelled in Shiprocket.", "shipment": updated.to_dict()}), 200
+
+
+@admin_api_bp.route("/orders/<int:order_id>/return", methods=["POST"])
+@login_required
+@admin_required
+def admin_create_return(order_id):
+    order = db.session.get(Order, order_id)
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+    data = request.get_json(silent=True) or {}
+    reason = (data.get("reason") or "Customer requested return").strip()
+    try:
+        ret_ship = create_shiprocket_return(order, reason=reason, admin_user_id=current_user.id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except RuntimeError as exc:
+        return jsonify({"error": str(exc)}), 503
+    return jsonify({"message": "Return shipment initiated.", "shipment": ret_ship.to_dict()}), 201
 
 
 @admin_api_bp.route("/messages", methods=["GET"])
@@ -1100,11 +1316,12 @@ def admin_sheets_manual_sync():
 
 
 @admin_api_bp.route("/sheets/retry", methods=["POST"])
+@admin_api_bp.route("/sheets/recover", methods=["POST"])
 @login_required
 @admin_required
 def admin_sheets_retry():
     result = retry_failed_sync_tasks()
-    return jsonify({"message": "Retry processed.", "result": result, "sheets": get_sync_status_summary()}), 200
+    return jsonify({"message": "Pending & failed sync queue processed.", "result": result, "sheets": get_sync_status_summary()}), 200
 
 
 @admin_api_bp.route("/sheets/config", methods=["POST"])

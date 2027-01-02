@@ -1,0 +1,95 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Shipping &amp; Tracking — OREVO Admin{% endblock %}
+{% block page_heading %}SHIPROCKET SHIPPING &amp; TRACKING{% endblock %}
+
+{% block content %}
+<div class="surface-card mb-4" id="srStatusCard">
+  <div class="small text-muted">Loading Shiprocket logistics status...</div>
+</div>
+
+<div class="surface-card mb-4">
+  <div class="eyebrow mb-1">READY FOR DISPATCH</div>
+  <h5 class="fw-bold mb-3">ORDERS WITHOUT ACTIVE SHIPMENT</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light"><tr><th>Order ID</th><th>Customer &amp; City</th><th>PIN</th><th>Payment</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody id="unshippedBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="surface-card p-0">
+  <div class="p-3 border-bottom fw-bold">SHIPROCKET SHIPMENTS, AWBS, LABELS &amp; RETURNS</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-dark">
+        <tr><th>Order #</th><th>Shiprocket IDs</th><th>AWB / Courier</th><th>Status &amp; Checkpoint</th><th>Label / Track</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="shipmentsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadShipments);
+
+async function loadShipments() {
+  const res = await OREVO.api('/api/admin/shipments');
+  const sr = res.shiprocket;
+  document.getElementById('srStatusCard').innerHTML = `
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <div class="eyebrow mb-1">SHIPROCKET LOGISTICS API</div>
+        <div class="small">${OREVO.esc(sr.message)}</div>
+      </div>
+      <span class="badge rounded-0 ${sr.configured ? 'bg-success' : 'bg-warning text-dark'}">${OREVO.esc(sr.status_label)}</span>
+    </div>
+  `;
+
+  document.getElementById('unshippedBody').innerHTML = res.unshipped_orders.length ? res.unshipped_orders.map(o => `
+    <tr>
+      <td class="font-mono small fw-bold">${OREVO.esc(o.order_number)}</td>
+      <td class="small">${OREVO.esc(o.full_name)} · ${OREVO.esc(o.city)}</td>
+      <td class="font-mono small">${OREVO.esc(o.pin_code)}</td>
+      <td class="small">${OREVO.esc(o.payment_method)} (${OREVO.esc(o.payment_status.toUpperCase())})</td>
+      <td class="small">${OREVO.esc(o.order_status_label || o.order_status)}</td>
+      <td><button onclick="srAction('/api/admin/orders/${o.id}/shipment', 'POST')" class="btn btn-orevo btn-sm">Create Shipment</button></td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" class="text-center py-3 text-muted">All active orders already have a shipment or none pending.</td></tr>';
+
+  document.getElementById('shipmentsBody').innerHTML = res.shipments.length ? res.shipments.map(s => `
+    <tr>
+      <td class="font-mono small fw-bold">${OREVO.esc(s.order_number)}${s.is_return ? ' <span class="badge bg-secondary rounded-0">RETURN</span>' : ''}</td>
+      <td class="font-mono small">SR Ord: ${OREVO.esc(s.shiprocket_order_id || '—')}<br>Ship ID: ${OREVO.esc(s.shiprocket_shipment_id || '—')}</td>
+      <td class="font-mono small">${OREVO.esc(s.awb_code || 'Unassigned')}<div class="text-muted">${OREVO.esc(s.courier_name || '')}</div></td>
+      <td class="small"><span class="badge bg-dark rounded-0">${OREVO.esc(s.shipment_status.toUpperCase())}</span><div class="text-muted mt-1" style="font-size:11px;">${OREVO.esc(s.last_checkpoint || '')}</div></td>
+      <td class="small">
+        ${s.label_url ? `<a href="${OREVO.esc(s.label_url)}" target="_blank" class="btn btn-outline-dark btn-sm rounded-0 mb-1">Label PDF ↗</a><br>` : ''}
+        ${s.tracking_url ? `<a href="${OREVO.esc(s.tracking_url)}" target="_blank" class="text-decoration-underline font-mono">Track ↗</a>` : '—'}
+      </td>
+      <td>
+        <div class="d-flex flex-wrap gap-1">
+          ${!s.awb_code && s.shipment_status !== 'cancelled' ? `<button onclick="srAction('/api/admin/shipments/${s.id}/awb', 'POST')" class="btn btn-orevo btn-sm">Assign AWB</button>` : ''}
+          ${s.shiprocket_shipment_id && !s.label_url && s.shipment_status !== 'cancelled' ? `<button onclick="srAction('/api/admin/shipments/${s.id}/label', 'POST')" class="btn btn-orevo-outline btn-sm">Label</button>` : ''}
+          ${s.awb_code && s.shipment_status !== 'cancelled' ? `<button onclick="srAction('/api/admin/shipments/${s.id}/track', 'POST')" class="btn btn-orevo-outline btn-sm">Sync Track</button>` : ''}
+          ${s.shipment_status !== 'cancelled' && !s.is_return ? `<button onclick="srAction('/api/admin/shipments/${s.id}/cancel', 'POST')" class="btn btn-outline-danger btn-sm rounded-0">Cancel</button>` : ''}
+          ${!s.is_return && s.shipment_status !== 'cancelled' ? `<button onclick="srAction('/api/admin/orders/${s.order_id}/return', 'POST', {reason:'Customer requested return'})" class="btn btn-outline-secondary btn-sm rounded-0">Return</button>` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('') : '<tr><td colspan="6" class="text-center py-4 text-muted">No Shiprocket shipments created yet.</td></tr>';
+}
+
+async function srAction(url, method, bodyObj = null) {
+  try {
+    const res = await OREVO.api(url, { method, body: bodyObj ? JSON.stringify(bodyObj) : undefined });
+    OREVO.toast(res.message || 'Updated.');
+    loadShipments();
+  } catch (err) {
+    OREVO.toast(err.message, true);
+  }
+}
+</script>
+{% endblock %}

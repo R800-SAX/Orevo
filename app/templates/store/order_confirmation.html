@@ -93,6 +93,15 @@
         {% if latest_pay_rec and latest_pay_rec.razorpay_payment_id %}
         <div class="mt-1"><strong>Razorpay Payment ID:</strong> <span class="font-mono text-dark">{{ latest_pay_rec.razorpay_payment_id }}</span></div>
         {% endif %}
+        {% set latest_ship = order.shipments[0] if order.shipments else None %}
+        {% if latest_ship and latest_ship.awb_code %}
+        <div class="mt-1">
+          <strong>Shipment Tracking (AWB):</strong>
+          <span class="font-mono text-dark">{{ latest_ship.awb_code }}</span>
+          {% if latest_ship.courier_name %}({{ latest_ship.courier_name }}){% endif %}
+          {% if latest_ship.tracking_url %} · <a href="{{ latest_ship.tracking_url }}" target="_blank" rel="noopener noreferrer" class="text-dark text-decoration-underline">Track Package ↗</a>{% endif %}
+        </div>
+        {% endif %}
       </div>
 
       <div class="d-flex flex-wrap gap-3">
